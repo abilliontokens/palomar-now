@@ -32,3 +32,9 @@ Dated entries. Every install, download, decision, deviation and result goes here
 - **Pre-registration v1.0** committed (`preregistration.md`, commit 0c7ed99, 2026-12-22T02:41:50-08:00) after the download started and before any candidate-level look.
 - **Server jobs** run in tmux sessions `pn-alerts`, `pn-irsa`, `pn-tle`, managed by `src/jobs.sh start|stop|status`. (Earlier `pkill -f` patterns matched the ssh command itself and killed it; `jobs.sh stop` kills the tmux pane's process group instead.)
 - **Glint-train finder** (`src/tracklets.py`, port of Fink's `extract_tracklet_number`, Apache-2.0): identical partitions to Fink's original function on four synthetic sets. On tuning night 2019-11-19 the port reproduces the Fink service's tracklets exactly (14 tracklets, 128 alerts, identical IDs) once the pool includes `rb >= 0.55`; without it, recall is 0.992 and precision 0.477. Fink's production pool therefore applies `rb >= 0.55`, which is not in its public `apply_tracklet_cuts`. **Pending amendment:** the train rule of preregistration section 4 uses the Fink production pool (C1-passing alerts with `rb >= 0.55`), so our train labels equal Fink's published tracklets.
+- **Phase 1 close-out:** Technosearch lists checked by browser (no ZTF shadow search listed); citing papers pulled from OpenAlex (Semantic Scholar rate-limited). New papers to cite:
+  - Villarroel et al. 2026, arXiv:2609.05105: a POSS-I reflection model that puts the altitude at 20,000–35,000 km. Our 20,000 km altitude (radius 26,371 km) is already a secondary region.
+  - Eldadi & Loeb 2026, RNAAS 10, 367: proposes a sunlit-versus-shadow split for LEO debris glints on Rubin data, but does not run it.
+  - Daniels et al. 2026, arXiv:2609.22429: millisecond ZTF readout mode, no shadow test.
+  - "Paper UAP-B" could not be located.
+  None answers Q1–Q3; the Phase 1 gate stands.
