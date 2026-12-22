@@ -44,6 +44,7 @@ __all__ = [
     "hemispheric_ratio",
     "point_R",
     "ratio_estimate",
+    "within_night_ratio",
 ]
 
 STRATUM_COLS = ("fid", "magbin", "gal_band", "year")
@@ -303,6 +304,48 @@ def bootstrap_quotient_from_stats(stats_num: dict, stats_den: dict, n_reps: int 
             "ci_lo": float(np.percentile(finite, 2.5)),
             "ci_hi": float(np.percentile(finite, 97.5)),
             "p_two_sided": float(min(p, 1.0)), "reps": reps}
+
+
+def within_night_ratio(images_cov: pd.DataFrame, flashes_prepared: pd.DataFrame, region: str,
+                       stratum_cols=STRATUM_COLS, n_reps: int = 10_000, seed: int = 0,
+                       chunk_reps: int = 500) -> dict:
+    """Conditional R = sum_n O_n / sum_n E_n with night added to the strata.
+
+    E_n uses flash densities from night n's own images in each stratum, so
+    night-to-night rate changes cannot move R. Equivalent to
+    ``build_sufficient_stats`` with ``"night"`` in ``stratum_cols``, but
+    memory scales with images, not nights x strata. The interval is a
+    night bootstrap of the (O_n, E_n) pairs.
+    """
+    keys = list(stratum_cols) + ["night"]
+    img = images_cov[keys].copy()
+    img["a"] = images_cov["area_deg2"].to_numpy(dtype=float)
+    img["ar"] = img["a"] * images_cov[f"frac_{region}"].to_numpy(dtype=float)
+    strata = img.groupby(keys, sort=False)[["a", "ar"]].sum()
+    counts = flashes_prepared.groupby(keys, sort=False)[f"in_{region}"].agg(["size", "sum"])
+    strata = strata.join(counts).fillna({"size": 0, "sum": 0})
+    strata["e"] = np.where(strata["a"] > 0, strata["size"] / strata["a"] * strata["ar"], 0.0)
+    per_night = strata.groupby(level="night")[["sum", "e"]].sum()
+    o = per_night["sum"].to_numpy(dtype=float)
+    e = per_night["e"].to_numpy(dtype=float)
+    o_tot, e_tot = float(o.sum()), float(e.sum())
+    rng = np.random.default_rng(seed)
+    n = len(o)
+    reps = []
+    for lo in range(0, n_reps, chunk_reps):
+        idx = rng.integers(0, n, size=(min(chunk_reps, n_reps - lo), n))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            reps.append(o[idx].sum(axis=1) / e[idx].sum(axis=1))
+    reps = np.concatenate(reps)
+    finite = reps[np.isfinite(reps)]
+    res = {"R": o_tot / e_tot if e_tot > 0 else float("nan"), "O": o_tot, "E": e_tot,
+           "ci_lo": np.nan, "ci_hi": np.nan, "p_two_sided": np.nan,
+           "n_nights": n, "n_strata": int(len(strata))}
+    if finite.size:
+        res["ci_lo"] = float(np.percentile(finite, 2.5))
+        res["ci_hi"] = float(np.percentile(finite, 97.5))
+        res["p_two_sided"] = float(min(1.0, 2.0 * min(np.mean(finite < 1.0), np.mean(finite > 1.0))))
+    return res
 
 
 

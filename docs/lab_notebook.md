@@ -73,3 +73,13 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - 2026-11-a, 2026-11-b and 2026-12-a return 0 rows, and 2026-10-b only 87,967, although UW has full alert tarballs for those nights (e.g. 20261105 is 14.5 GB). IRSA has not yet published metadata for the most recent months.
   - Nights without IRSA metadata have no denominator and are left out of the primary analysis. Before the main run, the chunks from 2026-10-b onward will be deleted and re-fetched so any newly published metadata is used.
 - Streaming retries: UW connection time-outs (curl 56) are being retried automatically. The Feb 2020 nights that failed before the truncation fix are now done (flagged truncated).
+- **Detection rate (Phase 7)** (`docs/detection_rate.md`):
+  - Injections into 319 tuning-night difference images: our own detector is 90% complete at `m − maglimit = −0.31` and 50% at `+0.23`, the same in and out of the shadow.
+  - Alert-stream recall from 12,090 SkyBoT-predicted known asteroids on 270 tuning images: plateau 0.917; 50% at `m − maglimit = −1.35` both inside (−1.35) and outside (−1.36) the shadow.
+  - Detection efficiency has no shadow dependence beyond image depth.
+- **Control check round 2** (254 tuning nights; satellites labelled on 240):
+  - Satellite matches are 0.80% of survivors (71% LEO, 17% GEO, 12% MEO).
+  - GEO-matched satellites: R = 0.44 [0.18, 0.80] in the umbra and 0.12 [0, 0.33] in the DFS (2 observed vs 16.2 expected). The positive control works.
+  - Unexplained flashes with satellites excluded: R = 1.006 in the umbra, all regions consistent with 1.
+  - The asteroid-template ratio D is about 0.66 for unexplained, stars and the 1% all-alert sample alike, so it mostly reflects the asteroid opposition excess (R_asteroid 1.1–2.1, depending on magnitude).
+  - The jump of the unexplained R from 1.64 (195 nights) to 1.01 (254 nights) lies outside the round-1 interval and is being attributed factor by factor before the freeze.

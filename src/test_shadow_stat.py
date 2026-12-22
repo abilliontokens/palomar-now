@@ -193,3 +193,19 @@ def test_dfs_fraction_never_exceeds_umbra_fraction():
     out = cov.compute_coverage(pd.DataFrame(rows))
     assert np.all(out["frac_dfs_42164"] <= out["frac_umbra_42164"] + 1e-12)
     assert np.all(out["frac_umbra_8371"] >= out["frac_umbra_42164"] - 1e-12)
+
+
+def test_within_night_ratio_matches_night_stratified_stats_and_ignores_night_rates():
+    cov_df, flashes = _integration_frames()
+    cols = ss.STRATUM_COLS + ("night",)
+    prepared = ss.attach_flash_strata(flashes, cov_df, "umbra_42164")
+    got = ss.within_night_ratio(cov_df, prepared, "umbra_42164", n_reps=200)
+    ref = ss.point_R(ss.build_sufficient_stats(cov_df, prepared, "umbra_42164", stratum_cols=cols))
+    assert np.allclose([got["R"], got["O"], got["E"]], ref)
+    # Multiplying one night's flash rate must leave that night's O/E unchanged.
+    night = prepared["night"].iloc[0]
+    one = prepared[prepared["night"] == night]
+    imgs = cov_df[cov_df["night"] == night]
+    single = ss.within_night_ratio(imgs, one, "umbra_42164", n_reps=50)
+    boosted = ss.within_night_ratio(imgs, pd.concat([one] * 5), "umbra_42164", n_reps=50)
+    assert boosted["R"] == pytest.approx(single["R"])

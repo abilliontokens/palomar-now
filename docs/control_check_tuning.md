@@ -327,7 +327,136 @@ separate a residual SSO‑like opposition signal from a glint deficit.
 Freeze D₀≈0.66 as the template baseline expectation, with the
 attribution caveat that D₀ was measured after satellite labelling on
 the 254‑night snapshot.
+> **Superseded by the Attribution section below:** the pooled
+> D₀≈0.66 baseline mixes eras whose unexplained behaviour differs
+> (2026 deficit); do not freeze it. See Attribution conclusion.
 
+
+## Attribution: why unexplained R fell from 1.64 (195 nights) to 1.01 (254 nights)
+
+One factor at a time, ecliptic‑band strata, umbra 42,164 km unless
+stated (DFS tracks the umbra throughout). Round‑1 set = the 195 nights
+in `results/tuning_shadow_cutflow.csv`; "added" = the 60 primary
+tuning nights downloaded since (2025‑05‑29 … 2026‑12‑07).
+Attribution runs are `results/attr{A,B,C,D}_*.csv` via
+`--only-groups unexplained --only-regions umbra_42164,dfs_42164`.
+
+| run | nights | satellite labels | C2 neighbour set | R (eclband, umbra) | 95% CI |
+|---|---|---|---|---:|---|
+| round 1 (195) | 195 | none | 195 | 1.637 | [1.239, 1.947] |
+| (a) round‑2 code, 195, no sat | 195 | no | 195 | **1.637** | [1.244, 1.958] |
+| (b) (a) + satellite exclusion | 195 | yes | 195 | 1.691 | [1.281, 2.023] |
+| (d) (b) + C2 over all 255 | 195 | yes | 255 | 1.692 | [1.281, 2.023] |
+| (c) added nights alone, no sat | 60 | no | 60 | **0.538** | [0.341, 0.789] |
+| final (255/256, pooled eclband) | 255 | yes | 255 | 1.007 | [0.736, 1.334] |
+
+DFS: (a) 1.678, (b) 1.737, (d) 1.738, (c) 0.525, final 1.013. N/O/E
+for (a): N=243,632, O=2,649, E=1,618.1 — identical to round 1.
+
+- **(e) Code:** (a) reproduces round 1 exactly. `git diff 955169e..b2b3e1e`
+  touches only `run_shadow_test.py` (additive: satlabel merge, magpsf
+  passthrough, template section) and `shadow_stat.py` (additive
+  `flash_weight=None` path + quotient bootstrap); `cuts.py`,
+  `coverage.py`, `tracklets.py` unchanged. No unexplained‑definition,
+  strata or coverage‑join change between rounds.
+- **(b) Satellite exclusion:** ΔR = +0.054 (wrong direction): removing
+  3,500 flashes from the 195‑night unexplained pool removes
+  proportionally more E than O. Satellite labelling does **not**
+  explain the fall.
+- **(d) C2 completeness:** ΔR = +0.001 (18 flashes differ). Negligible.
+- **(c) Night set:** everything. The 60 added nights alone sit at
+  R=0.54 [0.34, 0.79]; pooled with the round‑1 nights they drag the
+  combined estimate to ~1.0, because the added nights carry a large E
+  (2,282 of the combined ~3,900) — their images spend much more time
+  near the anti‑solar point (see per‑year anatomy below).
+
+### Per‑year unexplained R (eclband strata)
+
+Pooled estimator (runner `per_year_rows`, in
+`tuning_shadow3_template.csv` kinds `unexplained_R_by_year` /
+`unexplained_R_loyo`); within‑night estimator (night added to strata,
+same flashes) shown alongside — it agrees on the year pattern.
+
+| year | pooled R | 95% CI | within‑night R | 95% CI |
+|---|---:|---|---:|---|
+| 2018 | 2.594 | [0.00, 3.17] | 1.63 | [0.00, 1.86] |
+| 2019 | 2.140 | [0.93, 3.20] | 1.46 | [1.32, 2.01] |
+| 2020 | 2.207 | [1.48, 2.53] | 1.37 | [1.11, 1.66] |
+| 2021 | 2.177 | [1.47, 2.72] | 1.55 | [1.15, 2.06] |
+| 2022 | 1.330 | [0.82, 2.11] | 1.12 | [0.91, 1.31] |
+| 2023 | 0.599 | [0.25, 1.49] | 1.22 | [0.59, 1.58] |
+| 2024 | 2.225 | [0.95, 3.23] | 1.91 | [1.27, 2.19] |
+| 2025 | 0.801 | [0.49, 1.27] | 1.04 | [0.71, 1.27] |
+| 2026 | **0.502** | [0.31, 0.76] | **0.538** | [0.37, 0.70] |
+
+Leave‑one‑year‑out (pooled / within‑night): excluding 2026 restores
+R=1.604 [1.226, 1.901] / 1.357 [1.243, 1.478]; excluding any other
+year leaves pooled R=0.89–1.04. The excess through 2024 is real under
+both estimators (within‑night 2019–2024 all ≥1.1); 2026 breaks it.
+
+### Anatomy of the 2026 deficit
+
+Unexplained observed/expected (within‑night strata = night × fid ×
+magbin × gal_band × ecl_band) vs angular distance θ from the
+anti‑solar point, image‑level:
+
+| θ bin | 2018‑23 | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|---:|
+| 0–10° | 1.356 | 1.466 | 1.063 | **0.597** |
+| 10–20° | 1.135 | 1.199 | 1.141 | 0.886 |
+| 20–30° | 0.998 | 1.158 | 0.973 | 1.023 |
+| 30–60° | 0.887 | 0.904 | 0.934 | 1.128 |
+| 60–90° | 1.049 | 1.050 | 1.066 | 0.932 |
+| 90–181° | 1.021 | 0.964 | 0.962 | 0.861 |
+
+Local‑reference estimator (within‑night strata restricted to images
+with θ<30°): 2026 R=0.644 [0.526, 0.785] vs 2018‑23 R=1.265 — the
+deficit survives removing far‑from‑anti‑solar images entirely, so it
+is not a pointing‑mix artefact of the pooled estimator (although the
+2026 pointing mix does differ: median |β| of non‑shadow images 14°
+vs 24–32° in other years, and shadow‑region image share is higher).
+Controls on the added nights (within‑night, umbra): asteroid‑labelled
+R=1.301 (2026 alone 1.344), 1% sample R=1.143 (2026: 1.155) — no
+general 2026 deficit; the effect is specific to the residual
+unexplained pool near the anti‑solar point. Split tests (2026):
+deficit present in both filters (0.56/0.65), both drb bins
+(drb≥0.99: 0.480; <0.99: 0.579), bright magnitudes <18.5 (0.435) and
+faint (0.556); 18 of 20 nights with E≥10 are individually below
+expectation; not driven by crowded images (dropping images with ≥5
+unexplained flashes: 2026 R=0.578 vs 2018‑23 1.413), a single
+quadrant (top rcid share 3.7%) or field (top‑20 fields = 21%).
+Median rb in‑shadow excess seen in 2019–2023 (e.g. 2020: 0.59 in vs
+0.47 out) is absent from 2024 on (2026: 0.50 vs 0.51) — the candidate
+population itself changed character, not just its rate.
+
+**Conclusion.** The round‑1→2 jump is a night‑set composition effect,
+dominated by a genuine, unexplained-by-tested-factors deficit of
+residual one‑off flashes near the anti‑solar point in the 2026
+tuning nights (R≈0.5 under every estimator tried, controls normal).
+Possible causes not distinguished here: growth of the known‑SSO
+catalogue tagging more near‑opposition objects into the asteroid
+label, a change in the residual glint/artifact mix, or a real
+shadow‑like signal confined to the newest data. The parent should
+**not** freeze a pooled R expectation (1.0 or 1.64) from either
+snapshot: the primary statistic should use the within‑night
+(`eclnight`) variant — now in the runner for every group/region —
+with the year breakdown reported alongside, and the D‑baseline
+recommendation from round 2 is withdrawn (pooled D₀=0.66 mixes eras
+with different behaviour; D was not recomputed within‑night).
+Final within‑night controls (umbra): asteroid 1.307, star 1.098,
+sample_all 1.107, sat_GEO 0.481 (DFS 0.216), train 0.163 (DFS 0),
+unexplained 0.962 [0.782, 1.166], excl_ast_star 1.009.
+
+### Final numbers (255 labelled nights; runner snapshot 256 primary)
+
+Satellite labelling is complete for all downloaded tuning nights at
+run start (255/255; one further night downloaded during the final
+run is unlabelled, ≤0.3% of survivors). Label files: 36,736 matches;
+runner satellite group 30,552 = 0.67% of survivors (sat_LEO 25,974,
+sat_MEO 2,471, sat_GEO 2,107). Final tables:
+`results/tuning_shadow3_{shadow,template,cutflow}.csv`,
+`results/tuning_shadow3_summary.json` (variants base/eclband/eclnight;
+per‑year rows in the template CSV).
 
 ## Caveats
 

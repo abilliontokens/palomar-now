@@ -121,8 +121,21 @@ def build_coverage(root: Path, primary: list[str], cache: Path | None, rebuild: 
     import pyarrow.parquet as pq
 
     if cache is not None and cache.exists() and not rebuild:
-        print(f"coverage: reusing cache {cache}", flush=True)
-        return pq.read_table(cache).to_pandas()
+        cov_all = pq.read_table(cache).to_pandas()
+        # Filter to the selected nights' pids so a superset cache can be
+        # reused for subset runs (attribution checks); warn on big shortfalls.
+        pidset = set()
+        for n in primary:
+            pf = root / "data" / "alerts" / n / "pids.parquet"
+            if pf.exists():
+                pidset.update(pq.read_table(pf, columns=["pid"]).column(0).to_pylist())
+        cov_filt = cov_all[cov_all["pid"].isin(pidset)]
+        frac = len(cov_filt) / max(1, len(pidset))
+        print(f"coverage: reusing cache {cache}, filtered {len(cov_all)}->{len(cov_filt)} images "
+              f"({frac:.3f} of selected pids)", flush=True)
+        if frac < 0.95:
+            print("WARNING: cache covers <95% of selected pids; rebuild with --rebuild-coverage", flush=True)
+        return cov_filt.reset_index(drop=True)
     alerts = root / "data" / "alerts"
     pid_frames, night_frames = [], []
     for n in primary:
@@ -307,6 +320,42 @@ def template_power_rows(images_cov, groups, seed, n_reps: int = 10, n_boot: int 
         print(f"power injection g={g}: power={det / n_reps:.1f} meanD={np.nanmean(Ds):.3f}", flush=True)
     return pd.DataFrame(rows)
 
+def per_year_rows(images_cov, groups, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Unexplained R (eclband strata) per year and leave-one-year-out.
+
+    Images and flashes are both subset by the image's ``year`` stratum
+    value, so each row is a self-contained R on that year subset.
+    """
+    unexpl = groups.get("unexplained")
+    if unexpl is None or len(unexpl) == 0:
+        return pd.DataFrame()
+    rows = []
+    combo = 0
+    years = sorted(images_cov["year"].unique().tolist())
+    for region in ("umbra_42164", "dfs_42164"):
+        for y in years:
+            ic = images_cov[images_cov["year"] == y]
+            fc = unexpl[unexpl["year"] == y]
+            stats = ss.build_sufficient_stats(ic, fc, region, stratum_cols=ECL_STRATA)
+            res = ss.bootstrap_from_stats(stats, n_reps=n_boot, seed=seed + combo); combo += 1
+            rows.append({"kind": "unexplained_R_by_year", "target": "unexplained", "mag_variant": "",
+                         "region": region, "fid": np.nan, "magbin": y, "n_flashes": int(len(fc)),
+                         "D": np.nan, "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"],
+                         "p_two_sided": res["p_two_sided"], "R_target": res["R"], "R_template": np.nan,
+                         "O_target": res["O"], "E_target": res["E"], "O_template_w": np.nan, "E_template_w": np.nan})
+        for y in years:
+            ic = images_cov[images_cov["year"] != y]
+            fc = unexpl[unexpl["year"] != y]
+            stats = ss.build_sufficient_stats(ic, fc, region, stratum_cols=ECL_STRATA)
+            res = ss.bootstrap_from_stats(stats, n_reps=n_boot, seed=seed + combo); combo += 1
+            rows.append({"kind": "unexplained_R_loyo", "target": "unexplained", "mag_variant": "",
+                         "region": region, "fid": np.nan, "magbin": y, "n_flashes": int(len(fc)),
+                         "D": np.nan, "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"],
+                         "p_two_sided": res["p_two_sided"], "R_target": res["R"], "R_template": np.nan,
+                         "O_target": res["O"], "E_target": res["E"], "O_template_w": np.nan, "E_template_w": np.nan})
+    return pd.DataFrame(rows)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="repo root containing data/")
@@ -325,6 +374,14 @@ def main(argv=None) -> int:
     ap.add_argument("--template-boot", type=int, default=2000)
     ap.add_argument("--template-power", action="store_true",
                     help="also run the planted-deficit / glint-injection power sims for D")
+    ap.add_argument("--c2-all-tuning", action="store_true",
+                    help="compute C2 neighbour counts over ALL primary tuning nights "
+                         "even when --nights selects a subset (attribution check d)")
+    ap.add_argument("--only-groups", default=None,
+                    help="comma-separated group subset for the shadow grid (attribution runs)")
+    ap.add_argument("--only-regions", default=None,
+                    help="comma-separated region subset for the shadow grid")
+    ap.add_argument("--no-template", action="store_true", help="skip template/per-year section")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -340,9 +397,14 @@ def main(argv=None) -> int:
     print(f"images: {len(images_cov)} from {images_cov['night'].nunique()} obsjd-nights", flush=True)
 
     alerts = root / "data" / "alerts"
-    paths = [alerts / n / "oneoff.parquet" for n in primary if (alerts / n / "oneoff.parquet").exists()]
-    print(f"C2 neighbour pass over {len(paths)} oneoff files"
-          + ("" if args.open_main else " (tuning nights only: C2 isolation INCOMPLETE)"), flush=True)
+    if args.c2_all_tuning:
+        all_primary, _ = select_primary_nights(root, None, args.open_main)
+        paths = [alerts / n / "oneoff.parquet" for n in all_primary if (alerts / n / "oneoff.parquet").exists()]
+        print(f"C2 neighbour pass over ALL {len(paths)} primary tuning files (--c2-all-tuning)", flush=True)
+    else:
+        paths = [alerts / n / "oneoff.parquet" for n in primary if (alerts / n / "oneoff.parquet").exists()]
+        print(f"C2 neighbour pass over {len(paths)} oneoff files"
+              + ("" if args.open_main else " (tuning nights only: C2 isolation INCOMPLETE)"), flush=True)
     neigh = cuts.neighbour_counts_for_files(paths)
 
     if args.satlabel_dir is None and (root / "results" / "satlabels").is_dir():
@@ -404,8 +466,12 @@ def main(argv=None) -> int:
 
     rows = []
     combo = 0
+    if args.only_groups:
+        want_g = set(args.only_groups.split(","))
+        groups = {k: v for k, v in groups.items() if k in want_g}
+    regions_run = [r for r in REGIONS if not args.only_regions or r in set(args.only_regions.split(","))]
     for gname, gframe in groups.items():
-        for region in REGIONS:
+        for region in regions_run:
             variants = [("base", BASE_STRATA)]
             if gname in ECL_VARIANT_GROUPS and region in ECL_VARIANT_REGIONS:
                 variants.append(("eclband", ECL_STRATA))
@@ -424,6 +490,18 @@ def main(argv=None) -> int:
                 })
                 print(f"{gname} {region} {vname}: N={len(gframe)} O={res['O']:.0f} "
                       f"E={res['E']:.1f} R={res['R']:.3f} CI=[{res['ci_lo']:.3f},{res['ci_hi']:.3f}]", flush=True)
+            # Conditional (within-night) estimator: ecliptic strata + night.
+            res = ss.within_night_ratio(images_cov, gframe, region, stratum_cols=ECL_STRATA,
+                                        n_reps=args.n_boot, seed=args.seed + combo)
+            combo += 1
+            rows.append({
+                "group": gname, "region": region, "variant": "eclnight",
+                "strata": "x".join(ECL_STRATA + ("night",)),
+                "n_flashes": int(len(gframe)), "n_used": int(len(gframe)),
+                **{k: res[k] for k in ("O", "E", "R", "ci_lo", "ci_hi", "p_two_sided", "n_nights", "n_strata")},
+            })
+            print(f"{gname} {region} eclnight: N={len(gframe)} O={res['O']:.0f} "
+                  f"E={res['E']:.1f} R={res['R']:.3f} CI=[{res['ci_lo']:.3f},{res['ci_hi']:.3f}]", flush=True)
     results = pd.DataFrame(rows)
 
     results_dir = root / "results"
@@ -432,8 +510,9 @@ def main(argv=None) -> int:
     if flows:
         pd.concat(flows, ignore_index=True).to_csv(results_dir / f"{args.tag}_cutflow.csv", index=False)
     template_info = {"present": False}
-    if "magpsf" in survivors_prep.columns and len(groups.get("asteroid", [])) and len(groups.get("unexplained", [])):
-        tpl = template_rows(images_cov, groups, n_boot=args.template_boot, seed=args.seed + 777000)
+    if (not args.no_template) and "magpsf" in survivors_prep.columns and len(groups.get("asteroid", [])) and len(groups.get("unexplained", [])):
+        tpl = pd.concat([template_rows(images_cov, groups, n_boot=args.template_boot, seed=args.seed + 777000),
+                         per_year_rows(images_cov, groups, n_boot=args.template_boot, seed=args.seed + 999000)], ignore_index=True)
         tpl.to_csv(results_dir / f"{args.tag}_template.csv", index=False)
         template_info = {"present": True, "n_boot": args.template_boot,
                          "rows": int(len(tpl)), "power_run": bool(args.template_power)}
@@ -448,8 +527,8 @@ def main(argv=None) -> int:
     area_by_band = (images_cov.groupby("ecl_band")["area_deg2"].sum() / area_total).round(4).to_dict()
     flash_ecl: dict[str, dict] = {}
     for gname in ("asteroid", "unexplained", "all", "sample_all"):
-        gf = groups[gname]
-        if len(gf) and "ecl_band" in gf.columns:
+        gf = groups.get(gname)
+        if gf is not None and len(gf) and "ecl_band" in gf.columns:
             flash_ecl[gname] = (gf["ecl_band"].value_counts(normalize=True).sort_index()).round(4).to_dict()
     summary = {
         "tag": args.tag,
