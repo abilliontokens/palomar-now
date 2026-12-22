@@ -38,3 +38,11 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - Daniels et al. 2026, arXiv:2609.22429: millisecond ZTF readout mode, no shadow test.
   - "Paper UAP-B" could not be located.
   None answers Q1–Q3; the Phase 1 gate stands.
+- **Cut pipeline** (`src/cuts.py`, 19 tests pass; details in `docs/tuning_notes.md`). Tuning-night findings (29 tuning nights, 1,082,039 loose one-offs, all 2018–early 2019):
+  - Defaults leave 207,439 one-off flashes; 202,937 of them are known asteroids (192,913 within 1″ of a known object), 937 stars, 3,565 unexplained. C2 isolation is only within tuning nights so far, so it is incomplete.
+  - Glint-train members found with the unrestricted pool (C1 only) have median `rb` 0.26: the real/bogus classifier rejects most glints. With Fink's production pool (`rb >= 0.55`) the trains are by construction inside the primary sample.
+  - The C5 window is widened from 0.7–1.5 to 0.6–1.6 × seeing: train retention 39% → 68%, asteroid retention 87% → 92%. `seeratio` is not FWHM/seeing; don't use it.
+  - 16.3% of all 11.55 M IRSA images so far have `infobits != 0`; C7 is kept, and a no-C7 run is reported as a sensitivity check.
+  - `drb` is absent before 2019-06-05, so the `drb` branch of C3 must be checked on later tuning nights before the freeze.
+  - CDS XMatch with Gaia DR3 is too slow for bulk use (one 2-row query took over 10 minutes). Bulk star labelling uses the alert's own `neargaia` and PS1 fields; a Gaia DR3 check is done only for dossier candidates.
+  - `tracklets.label_exposures` with the unrestricted pool is O(N³) and too slow for dense 2018 exposures (6,073 rows); the Fink `rb >= 0.55` pool removes that problem.
