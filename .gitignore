@@ -1,0 +1,13 @@
+.env
+.venv/
+data/
+__pycache__/
+*.pyc
+*.parquet
+*.avro
+*.tar.gz
+*.fits
+*.fits.gz
+logs/
+video/render/
+media/
