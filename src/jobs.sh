@@ -15,6 +15,10 @@ cmd_for() {
     alerts) echo "nice -n 15 ionice -c3 $PY src/stream_uw_alerts.py --nights all --workers ${PN_WORKERS:-6}" ;;
     irsa)   echo "nice -n 15 $PY src/fetch_irsa_meta.py --start 2018-03" ;;
     tle)    echo "nice -n 15 $PY src/fetch_spacetrack.py --start 2021-01-01 && nice -n 15 $PY src/fetch_spacetrack.py --satcat" ;;
+    # Day snapshots of the latest TLE per object, through the end of the last gp_history week.
+    tlesnap) last=$(ls data/tle/gp_history/*.tle.gz | sort | tail -n 1 | xargs basename | cut -c1-10)
+             end=$(date -d "$last + 7 days" +%F)
+             echo "(cd src && nice -n 15 ionice -c3 ../$PY -m tle_store build --tle-dir ../data/tle --out ../data/tle_snapshots --start 2018-05-31 --end $end)" ;;
     *) echo "unknown job $1" >&2; return 1 ;;
   esac
 }
