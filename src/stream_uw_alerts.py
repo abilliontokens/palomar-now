@@ -151,36 +151,45 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     dec = AlertDecoder()
     proc = subprocess.Popen(f"set -o pipefail; curl -sS --fail -A '{UA}' '{url}' | gzip -dc", shell=True,
                             stdout=subprocess.PIPE, executable="/bin/bash")
+    tar = None
     try:
-        with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
-            for member in tar:
-                if not member.isfile() or not member.name.endswith(".avro"):
-                    continue
-                alert = dec.decode(tar.extractfile(member).read())
-                n_alerts += 1
-                c = alert["candidate"]
-                p = pids.get(c["pid"])
-                if p is None:
-                    pids[c["pid"]] = p = {
-                        "pid": c["pid"], "jd": c["jd"], "nid": c["nid"], "field": c["field"],
-                        "rcid": c["rcid"], "fid": c["fid"], "programid": c["programid"],
-                        "exptime": c.get("exptime"), "diffmaglim": c["diffmaglim"],
-                        "n_alerts": 0, "n_positive": 0,
-                    }
-                p["n_alerts"] += 1
-                pos = c.get("isdiffpos") in ("t", "1")
-                p["n_positive"] += pos
-                keep_oneoff = pos and c["ndethist"] is not None and c["ndethist"] <= 2
-                keep_sample = in_sample(c["candid"])
-                if keep_oneoff or keep_sample:
-                    row = _flatten(alert)
-                    if keep_oneoff:
-                        oneoff.append(row)
-                    if keep_sample:
-                        sample.append(row)
-                if limit_alerts and n_alerts >= limit_alerts:
-                    break
+        try:
+            tar = tarfile.open(fileobj=proc.stdout, mode="r|")
+        except tarfile.ReadError as e:
+            # Nights with no public alerts are published as empty tarballs: a finished,
+            # zero-alert night (curl's exit status below still catches a failed download).
+            if "empty file" not in str(e):
+                raise
+        for member in tar or ():
+            if not member.isfile() or not member.name.endswith(".avro"):
+                continue
+            alert = dec.decode(tar.extractfile(member).read())
+            n_alerts += 1
+            c = alert["candidate"]
+            p = pids.get(c["pid"])
+            if p is None:
+                pids[c["pid"]] = p = {
+                    "pid": c["pid"], "jd": c["jd"], "nid": c["nid"], "field": c["field"],
+                    "rcid": c["rcid"], "fid": c["fid"], "programid": c["programid"],
+                    "exptime": c.get("exptime"), "diffmaglim": c["diffmaglim"],
+                    "n_alerts": 0, "n_positive": 0,
+                }
+            p["n_alerts"] += 1
+            pos = c.get("isdiffpos") in ("t", "1")
+            p["n_positive"] += pos
+            keep_oneoff = pos and c["ndethist"] is not None and c["ndethist"] <= 2
+            keep_sample = in_sample(c["candid"])
+            if keep_oneoff or keep_sample:
+                row = _flatten(alert)
+                if keep_oneoff:
+                    oneoff.append(row)
+                if keep_sample:
+                    sample.append(row)
+            if limit_alerts and n_alerts >= limit_alerts:
+                break
     finally:
+        if tar is not None:
+            tar.close()
         if limit_alerts:
             proc.kill()
         proc.stdout.close()
