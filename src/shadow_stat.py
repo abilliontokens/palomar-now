@@ -37,6 +37,7 @@ import coverage as cov
 __all__ = [
     "attach_flash_strata",
     "bootstrap_from_stats",
+    "bootstrap_quotient_from_stats",
     "build_sufficient_stats",
     "flash_membership",
     "hemispheric_fractions",
@@ -132,6 +133,7 @@ def build_sufficient_stats(
     depth_weighted: bool = False,
     image_weight: np.ndarray | None = None,
     region_frac: np.ndarray | None = None,
+    flash_weight: np.ndarray | None = None,
     stratum_cols=STRATUM_COLS,
 ) -> dict:
     """Per-night x stratum sufficient statistics for O, E and the bootstrap.
@@ -182,9 +184,13 @@ def build_sufficient_stats(
     if len(flashes_prepared):
         fl_night_idx = np.searchsorted(nights, flashes_prepared["night"].to_numpy()).astype(np.int64)
         valid = fl_codes >= 0
-        np.add.at(N, (fl_night_idx[valid], fl_codes[valid]), 1.0)
+        if flash_weight is None:
+            fw = np.ones(len(flashes_prepared))
+        else:
+            fw = np.asarray(flash_weight, dtype=float)
+        np.add.at(N, (fl_night_idx[valid], fl_codes[valid]), fw[valid])
         in_region = flashes_prepared[f"in_{region}"].to_numpy(dtype=bool)
-        np.add.at(O, (fl_night_idx[valid & in_region], fl_codes[valid & in_region]), 1.0)
+        np.add.at(O, (fl_night_idx[valid & in_region], fl_codes[valid & in_region]), fw[valid & in_region])
     return {
         "nights": nights,
         "stratum_keys": stratum_keys,
@@ -249,6 +255,55 @@ def bootstrap_from_stats(stats: dict, n_reps: int = 10_000, seed: int = 0, chunk
         "p_two_sided": float(min(p, 1.0)),
         "reps": reps,
     }
+
+def bootstrap_quotient_from_stats(stats_num: dict, stats_den: dict, n_reps: int = 10_000,
+                                  seed: int = 0, chunk_reps: int = 1000):
+    """Joint night-bootstrap distribution of D = R_num / R_den.
+
+    Both stats must share nights and stratum keys (same images_cov and
+    stratum_cols). The *same* night multiplicities are applied to both
+    numerator and denominator stats per rep, so shared night-level
+    fluctuations (pointing, weather) cancel in the quotient.
+    """
+    if not (np.array_equal(stats_num["nights"], stats_den["nights"])
+            and stats_num["stratum_keys"] == stats_den["stratum_keys"]):
+        raise ValueError("quotient stats must share nights and stratum keys")
+    rng = np.random.default_rng(seed)
+    n_nights = len(stats_num["nights"])
+    A, AR = stats_num["A"], stats_num["AR"]
+    N1, O1 = stats_num["N"], stats_num["O"].sum(axis=1)
+    N2, O2 = stats_den["N"], stats_den["O"].sum(axis=1)
+    reps = np.full(n_reps, np.nan)
+    done = 0
+    while done < n_reps:
+        m = min(chunk_reps, n_reps - done)
+        mult = rng.multinomial(n_nights, np.full(n_nights, 1.0 / n_nights), size=m).astype(float)
+        a_s = mult @ A
+        ar_s = mult @ AR
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho1 = np.where(a_s > 0, (mult @ N1) / np.where(a_s > 0, a_s, 1.0), 0.0)
+            rho2 = np.where(a_s > 0, (mult @ N2) / np.where(a_s > 0, a_s, 1.0), 0.0)
+        e1 = np.sum(rho1 * ar_s, axis=1)
+        e2 = np.sum(rho2 * ar_s, axis=1)
+        r1 = np.where(e1 > 0, (mult @ O1) / np.where(e1 > 0, e1, 1.0), np.nan)
+        r2 = np.where(e2 > 0, (mult @ O2) / np.where(e2 > 0, e2, 1.0), np.nan)
+        reps[done:done + m] = r1 / r2
+        done += m
+    r1p, o1, e1p = point_R(stats_num)
+    r2p, o2, e2p = point_R(stats_den)
+    d_point = r1p / r2p if r2p and np.isfinite(r1p / r2p) else float("nan")
+    finite = reps[np.isfinite(reps)]
+    if finite.size == 0:
+        return {"D": d_point, "R_num": r1p, "R_den": r2p, "O_num": o1, "E_num": e1p,
+                "O_den": o2, "E_den": e2p, "ci_lo": np.nan, "ci_hi": np.nan,
+                "p_two_sided": np.nan, "reps": reps}
+    p = 2.0 * min(float(np.mean(finite < 1.0)), float(np.mean(finite > 1.0)))
+    return {"D": float(d_point), "R_num": float(r1p), "R_den": float(r2p),
+            "O_num": float(o1), "E_num": float(e1p), "O_den": float(o2), "E_den": float(e2p),
+            "ci_lo": float(np.percentile(finite, 2.5)),
+            "ci_hi": float(np.percentile(finite, 97.5)),
+            "p_two_sided": float(min(p, 1.0)), "reps": reps}
+
 
 
 def ratio_estimate(

@@ -192,6 +192,142 @@ for this group are driven by a handful of exposures; the other three
 train placebos contain 1. Flagged here so it is not rediscovered as a
 surprise at freeze time.
 
+## Round 2 update: satellite labels and the asteroid‑template statistic
+
+Satellite labelling (`src/run_satlabel.py`, Amendment‑1 thresholds per
+altitude class, TLE ≤14 d as‑of mid‑exposure via the 12‑h‑block matcher
+cache; a conservative object preselection in the matcher was verified
+bit‑identical to `satmatch.match` on a 19k‑survivor night and is ~20×
+faster) ran over **240 nights**: 33,752 matches among 4,204,895 labelled
+survivors = **0.80% of survivors** (LEO 24,066 / 71.3%, MEO 3,913 /
+11.6%, GEO 5,773 / 17.1%). In the round‑2 runner snapshot (254 nights,
+240 with labels) the satellite group is 27,840 flashes = 0.61% of the
+4,527,501 survivors (difference: train priority, fuller C2 pass).
+Of the label‑file matches, 22,879 (67.8%) carry `ssdistnr` ≤10″
+(asteroid‑like, mostly chance alignments on the ecliptic), 485 (1.4%)
+are star‑like, and **10,388 (30.8%) were previously unexplained** —
+i.e. satellite removal took ~3.4% of the unexplained pool (train‑priority
+flashes excluded from this split).
+
+Satellite R (base strata unless stated; the positive control is the
+**GEO class at GEO radius**, since only GEO objects can be inside the
+GEO shadow):
+
+| group | umbra 42,164 | DFS | 8,371 | 16,371 | 26,371 | placebos (4) |
+|---|---:|---:|---:|---:|---:|---|
+| sat_GEO (N=2,009) | **0.438** [0.181, 0.801] | **0.124** [0, 0.333] | 0.779 | 0.543 | 0.648 | 0.65–0.95 |
+| sat_MEO (N=2,341) | 2.171 | 2.095 | 1.231 | 1.689 | 2.143 | 1.87–2.23 |
+| sat_LEO (N=23,490) | 3.034 | 3.070 | 1.451 | 2.201 | 2.629 | 2.40–2.98 |
+| satellite all, eclband | 1.333 [1.180, 1.463] | 1.294 [1.119, 1.452] | — | — | — | 1.05–1.29 |
+
+GEO behaves as preregistered (well below 1 in the umbra, ≈0 in the DFS
+at its own altitude; O=2 vs E=16.2 in the DFS). LEO/MEO R>1 is also
+expected: a LEO/MEO object along a GEO‑shadow sightline is at its own
+low altitude, not in the GEO shadow, and these populations are
+ecliptic‑concentrated. The preregistered "satellite group R well
+below 1" expectation should therefore be applied to **sat_GEO only**.
+
+With satellite labels, **unexplained now sits at R ≈ 1.0 everywhere**
+(eclband: umbra 1.006 [0.732, 1.331], DFS 1.011 [0.723, 1.368], radii
+base 1.019/1.120/1.159, placebos 1.004–1.026, all CIs contain 1), and
+excl_ast_star likewise (1.023 umbra eclband). Honest attribution: only
+~10.4k flashes left the unexplained pool via satellite labels, so the
+disappearance of the round‑1 excess (1.64) is **not** satellite removal
+alone — the round‑2 snapshot also adds 59 nights (now through
+2026‑11‑30) and a fuller C2 pass. Do not quote "satellite labelling
+fixed the excess" without that caveat.
+
+Template statistic: D = R_target / R_asteroid‑template, where the
+template is the known‑asteroid group reweighted per (fid × 0.5‑mag bin)
+to the target's magnitude distribution — variant `magpsf` (bins of
+`magpsf`) and variant `relmaglimit` (bins of `maglimit − magpsf`, the
+depth below the image limit). All R under eclband strata; D's CI is a
+joint night bootstrap (same resampled nights for numerator and
+template, 2,000 reps; template weights fixed from the full tuning
+sample). Full table: `results/tuning_shadow2_template.csv`.
+
+R_asteroid by `magpsf` bin (umbra, eclband) **does depend on magnitude**:
+fid 1 rises from ≈1.1–1.3 at mag 13–14.5 to a peak ≈2.0–2.1 at mag
+16.5–17.5, then falls to 1.53 at mag 20; fid 2 peaks ≈2.15 at mag 16,
+falls to 1.26 at mag 20. Bright asteroids show less opposition excess
+than mid‑magnitude ones, so an unweighted asteroid template would be
+biased for a target with a different magnitude mix.
+
+| target | variant | umbra D | DFS D | radii D (8,371/16,371/26,371) | placebos D |
+|---|---|---:|---:|---|---:|
+| unexplained | magpsf | **0.658** [0.484, 0.892] | 0.668 [0.472, 0.912] | 0.822 / 0.721 / 0.682 | 0.83–0.85 |
+| unexplained | relmaglimit | 0.625 [0.464, 0.844] | 0.633 [0.457, 0.876] | 0.805 / 0.699 / 0.654 | 0.827–0.839 |
+| sample_all | magpsf | 0.689 [0.652, 0.763] | 0.674 | 0.804 / 0.690 / 0.686 | 0.85–0.91 |
+| star | magpsf | 0.616 [0.506, 0.780] | 0.612 | 0.802 / 0.608 / 0.611 | 0.61–0.73 |
+
+Read‑out: post‑satellite‑labelling, unexplained no longer tracks the
+asteroid template — D ≈ 0.66 in the umbra/DFS (CI excludes 1), and
+D ≈ 0.83 in the placebos (CIs contain 1). The two magnitude variants
+agree to ~0.03, so the result is not an artefact of the binning choice.
+Star (R≈1 by construction of its label) gives D≈0.62, sample_all
+D≈0.69: any non‑asteroid population sits at D≈0.6–0.7 against this
+template, because the template itself carries the ≈1.5 opposition
+factor. **D's null baseline is therefore ≈0.66, not 1** — D is useful
+as a *relative* deficit detector against that baseline, and the
+round‑1 "unexplained excess = asteroid template" story no longer
+holds in the round‑2 snapshot (partly the satellite labels, partly
+snapshot/C2 changes, as above).
+
+Power of D (`results/tuning_shadow2_template_power.csv`, 10 Monte‑Carlo
+reps per point, 1,000‑rep joint bootstrap each): planting an in‑region
+deficit (thinning a fraction f of in‑umbra unexplained flashes) or
+injecting a zero‑in‑umbra glint population at fraction g both move D
+linearly, meanD ≈ D₀·(1−f) resp. D₀·(1−g) with D₀≈0.66:
+
+| f (deficit) | 0.05 | 0.10 | 0.20 | 0.30 | 0.40 | 0.50 |
+|---|---:|---:|---:|---:|---:|---:|
+| mean D (umbra) | 0.628 | 0.594 | 0.534 | 0.470 | 0.403 | 0.341 |
+| g (glint injection) | 0.05 | 0.10 | 0.15 | 0.20 | 0.25 | 0.30 |
+| mean D (umbra) | 0.627 | 0.596 | 0.565 | 0.532 | 0.500 | 0.469 |
+
+Monte‑Carlo scatter across reps is tiny (sd_D 0.002–0.008); the
+limiting uncertainty is the joint‑bootstrap width of D itself,
+σ_D ≈ 0.104 (umbra, from the CI above). Two consequences the parent
+should note:
+
+1. The sims' naive "CI below 1" criterion fires at every f,g — because
+   it already fires at f=g=0 (D₀=0.66 excludes 1). That criterion must
+   **not** be used; detection is a shift **relative to D₀≈0.66**.
+2. Smallest detectable *additional* deficit/glint fraction: ΔD ≳
+   1.96·σ_D ⇒ f,g ≳ 1.96·0.104/0.66 ≈ **31%** on tuning nights (95%),
+   ≈47% at the preregistered 3σ. Scaled to the full ~3,100‑night
+   sample (σ ∝ 1/√nights, factor √(254/3100)≈0.29): σ_D≈0.030,
+   smallest detectable glint fraction ≈ **9% (95%) / 14% (3σ)**.
+   I.e. a glint population making up ≳10% of unexplained flashes
+   (with zero in‑umbra rate) is detectable via D at full size; below
+   ~5% it is not, on either statistic.
+
+Updated expected‑control table (round‑2 snapshot, eclband strata
+unless stated). Supersedes the round‑1 table where they differ —
+notably unexplained and satellite rows:
+
+| control | expected behaviour | measured (round 2) |
+|---|---|---|
+| sat_GEO (positive control) | R << 1 in umbra, ≈0 in DFS at GEO altitude | 0.438 [0.181, 0.801] / 0.124 [0, 0.333] |
+| sat_LEO / sat_MEO | R > 1 (ecliptic concentration; not in GEO shadow) — no "contains 1" expectation | 3.03 / 2.17 (base, umbra) |
+| asteroid | R ≈ 1.64 umbra eclband (opposition excess ≈1.3× placebos at ≈1.2–1.25) | 1.644 [1.522, 1.691] |
+| unexplained (primary) | **R ≈ 1.0** in umbra/DFS/placebos under eclband (round‑1 excess not reproduced post‑labelling; see attribution caveat) | 1.006 / 1.011, placebos 1.00–1.03 |
+| star | CI contains 1 | all contain 1 |
+| train | R ≈ 0 in DFS, <1 at radii; placebos ≈1 (m30‑DFS anomaly persists: 0.201) | DFS 0.000, umbra 0.110 |
+| sample_all | R > 1 umbra eclband (≈1.23), placebos ≈1.0–1.14 | as stated |
+| D (template) | baseline D₀≈0.66 (non‑SSO populations); a glint deficit shifts D below D₀, detectable ≳10% glint fraction at full size | unexplained 0.658, star 0.616, sample 0.689 |
+
+Recommendation changes vs round 1: (a) eclband strata — unchanged, yes.
+(b) Primary sample excludes asteroid/star **and satellite (all classes)
+and train** = unexplained only — unchanged in form, now implementable
+as labelled. (c) The "unexplained R≈1.64 expected" line from round 1
+should **not** be frozen: round‑2 unexplained is consistent with
+R=1 under eclband, and D (not R alone) is the statistic that would
+separate a residual SSO‑like opposition signal from a glint deficit.
+Freeze D₀≈0.66 as the template baseline expectation, with the
+attribution caveat that D₀ was measured after satellite labelling on
+the 254‑night snapshot.
+
 
 ## Caveats
 
@@ -200,13 +336,15 @@ surprise at freeze time.
   optimistic versus the frozen full-survey run. This affects all
   groups similarly and does not change the ecliptic/opposition
   conclusions, which are internal comparisons.
-- **Satellite labelling does not exist yet.** Unexplained therefore
-  still contains catalogued-satellite glints. GEO glints cannot occur
-  in the umbra (train control: O = 0), but LEO/MEO glints at lower
-  radii can, and they are ecliptic-concentrated too — part of the
-  unexplained radius trend (R = 1.07 @ 8,371 km rising to 1.64 @
-  42,164 km under eclband for the umbra) may be satellite, not SSO.
-  Re-run this table once `satellite_match` labelling lands.
+- **Satellite labelling (round 2):** implemented in
+  `src/run_satlabel.py` (per‑night files in `results/satlabels/`,
+  resumable). Caveats: matcher cache is per 12‑h JD block as‑of block
+  start (epochs always ≤ mid‑exposure, ≤12 h extra TLE age vs exact
+  as‑of); the preselection shortcut was verified identical to
+  `satmatch.match` on a full night. 240 of the 254 round‑2 nights have
+  label files (downloads outran labelling); unlabelled nights'
+  satellites remain in unexplained/asteroid in the round‑2 tables.
+  Re‑run labelling before the freeze so every primary night is covered.
 - **Asteroid label = `ssdistnr` ≤ 10″ only**; the preregistered
   SkyBoT-on-survivors pass is not implemented. Some "unexplained"
   opposition excess is expected to shrink once SkyBoT is applied.
@@ -242,3 +380,25 @@ nice -n 15 ionice -c3 .venv/bin/python src/run_shadow_test.py \
 Outputs: `results/<tag>_shadow.csv`, `results/<tag>_cutflow.csv`,
 `results/<tag>_summary.json`. The coverage cache must be rebuilt
 (`--rebuild-coverage`) whenever the night set changes.
+
+Satellite labelling step (run before the shadow runner; resumable,
+per‑night files, ≤8 workers):
+
+```
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+nice -n 15 ionice -c3 .venv/bin/python src/run_satlabel.py \
+    --root . --workers 8
+```
+
+Template/power additions to the runner command (tuning):
+
+```
+nice -n 15 ionice -c3 .venv/bin/python src/run_shadow_test.py \
+    --root . --tag tuning_shadow2 --n-boot 10000 \
+    --template-boot 2000 --template-power \
+    --coverage-cache results/coverage_tuning_shadow2.parquet
+```
+
+Runners auto‑detect `results/satlabels/` when present
+(`--satlabel-dir` to override). Extra outputs:
+`results/<tag>_template.csv`, `results/<tag>_template_power.csv`.
