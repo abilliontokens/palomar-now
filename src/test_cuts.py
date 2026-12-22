@@ -1,0 +1,213 @@
+"""Synthetic tests for src/cuts.py (preregistration section 4, C1-C7 + labels).
+
+Runnable with pytest, fast, no network, no real alert data.
+"""
+import sys
+import types
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import cuts
+
+
+def good_row(candid=1, **over):
+    row = dict(candid=candid, pid=100, fid=1, isdiffpos="t", ndethist=1,
+               ra=10.0, dec=20.0, jd=2460000.5, xpos=float(candid), ypos=0.0,
+               rb=0.9, drb=np.nan,
+               nbad=0, mindtoedge=50, fwhm=2.0, elong=1.0,
+               distnr=30.0, magnr=19.0, magpsf=18.0,
+               seeing=2.02, infobits=0, maglimit=20.0,
+               ssdistnr=np.nan, distpsnr1=np.nan, sgscore1=np.nan)
+    row.update(over)
+    return row
+
+
+def frame(rows):
+    return pd.DataFrame(rows)
+
+
+def surv(df, neigh=None):
+    if neigh is None:
+        neigh = pd.Series(0, index=df["candid"])
+    s, _ = cuts.apply_cuts(df, irsa=None, neighbour_count=neigh)
+    return set(s["candid"])
+
+
+# ---------------------------------------------------------------- C1
+def test_c1_requires_positive_and_ndethist1():
+    df = frame([good_row(1), good_row(2, isdiffpos="f"), good_row(3, ndethist=2),
+                good_row(4, isdiffpos="1"), good_row(5, ndethist=0)])
+    assert surv(df) == {1, 4}
+
+
+def test_c1_removed_count_in_cutflow():
+    df = frame([good_row(1), good_row(2, ndethist=2)])
+    _, flow = cuts.apply_cuts(df, neighbour_count=pd.Series(0, index=df.candid))
+    c1 = flow[(flow.cut == "C1")].iloc[0]
+    assert (c1.n_in, c1.n_removed, c1.n_out) == (2, 1, 1)
+
+
+# ---------------------------------------------------------------- C2
+def test_c2_neighbour_within_1p5arcsec_fails_far_passes():
+    df = frame([good_row(1, ra=10.0, dec=20.0),
+                good_row(2, ra=10.0 + 1.0 / 3600 / np.cos(np.deg2rad(20)), dec=20.0),
+                good_row(3, ra=10.0 + 10.0 / 3600 / np.cos(np.deg2rad(20)), dec=20.0)])
+    counts = cuts.neighbour_counts(df)
+    assert counts[1] == 1 and counts[2] == 1 and counts[3] == 0
+    assert surv(df, neigh=counts) == {3}
+
+
+def test_c2_is_not_skipped_without_counts():
+    with pytest.raises(ValueError):
+        cuts.apply_cuts(frame([good_row(1)]))
+
+
+def test_c2_ra_wrap_and_band_edge():
+    # Pair across RA=0 and a pair straddling a declination band edge (5 deg).
+    df = frame([good_row(1, ra=359.9999, dec=20.0),
+                good_row(2, ra=0.0001, dec=20.0),
+                good_row(3, ra=10.0, dec=4.99999),
+                good_row(4, ra=10.0, dec=5.00001)])
+    counts = cuts.neighbour_counts(df)
+    assert counts[1] == 1 and counts[2] == 1
+    assert counts[3] == 1 and counts[4] == 1
+
+
+def test_c2_chunked_factory_matches_single_frame():
+    a = frame([good_row(1, ra=10.0, dec=20.0), good_row(2, ra=30.0, dec=-40.0)])
+    b = frame([good_row(3, ra=10.0 + 0.5 / 3600, dec=20.0)])
+    via_chunks = cuts.neighbour_counts_from_chunks(lambda: [a, b])
+    whole = cuts.neighbour_counts(pd.concat([a, b], ignore_index=True))
+    assert via_chunks.to_dict() == whole.to_dict()
+
+
+def test_c2_nonfinite_position_fails():
+    df = frame([good_row(1, ra=np.nan)])
+    counts = cuts.neighbour_counts(df)
+    assert np.isnan(counts[1])
+    assert surv(df, neigh=counts) == set()
+
+
+# ---------------------------------------------------------------- C3
+def test_c3_drb_preferred_rb_fallback():
+    df = frame([good_row(1, drb=0.9, rb=0.1),          # drb exists: passes
+                good_row(2, drb=0.4, rb=0.99),          # drb exists: fails (rb ignored)
+                good_row(3, drb=np.nan, rb=0.6),        # fallback rb: passes
+                good_row(4, drb=np.nan, rb=0.5),        # fallback rb: fails
+                good_row(5, drb=np.nan, rb=np.nan)])    # neither: fails
+    assert surv(df) == {1, 3}
+
+
+# ---------------------------------------------------------------- C4
+def test_c4_nbad_and_mindtoedge():
+    df = frame([good_row(1), good_row(2, nbad=1),
+                good_row(3, mindtoedge=19), good_row(4, mindtoedge=20),
+                good_row(5, mindtoedge=np.nan)])
+    assert surv(df) == {1, 4}
+
+
+# ---------------------------------------------------------------- C5
+def test_c5_fwhm_window_and_elong():
+    # seeing 2.02 arcsec = 2.0 px; window [1.4, 3.0] px.
+    df = frame([good_row(1, fwhm=2.0), good_row(2, fwhm=1.3),
+                good_row(3, fwhm=3.1), good_row(4, fwhm=1.4),
+                good_row(5, elong=1.6), good_row(6, elong=1.5)])
+    assert surv(df) == {1, 4, 6}
+
+
+def test_c5_missing_seeing_fails():
+    df = frame([good_row(1, seeing=np.nan)])
+    assert surv(df) == set()
+
+
+# ---------------------------------------------------------------- C6
+def test_c6_karpov_locus():
+    def row(c, distnr, magnr, magpsf=18.0):
+        return good_row(c, distnr=distnr, magnr=magnr, magpsf=magpsf)
+    # dm < 1 and dm < -4*(log10(d)+0.2): d=1 -> rhs=-0.8; dm=-1 in locus.
+    in_locus = row(1, 1.0, 17.0)
+    # same d but dm=0.5 not < -0.8: passes.
+    out_locus = row(2, 1.0, 18.5)
+    # d>=2 never in locus.
+    far = row(3, 2.5, 10.0)
+    # d=0.1 -> rhs = -4*(-1+0.2)=3.2; dm=0.5 <1 and <3.2: in locus.
+    near = row(4, 0.1, 18.5)
+    # NaN distnr passes C6.
+    nan_d = row(5, np.nan, np.nan)
+    df = frame([in_locus, out_locus, far, near, nan_d])
+    assert surv(df) == {2, 3, 5}
+
+
+# ---------------------------------------------------------------- C7 + join
+def test_c7_infobits_must_be_zero():
+    df = frame([good_row(1), good_row(2, infobits=8)])
+    assert surv(df) == {1}
+
+
+def test_irsa_join_by_pid_and_missing_image_fails_c5_c7():
+    alerts = frame([good_row(1, pid=100), good_row(2, pid=999)])
+    irsa = pd.DataFrame([dict(pid=100, seeing=2.02, infobits=0, maglimit=20.0)])
+    alerts = alerts.drop(columns=["seeing", "infobits", "maglimit"])
+    s, flow = cuts.apply_cuts(alerts, irsa=irsa,
+                              neighbour_count=pd.Series(0, index=alerts.candid))
+    assert set(s.candid) == {1}
+    assert s.iloc[0]["seeing"] == 2.02 and bool(s.iloc[0]["irsa_matched"])
+
+
+def test_cutflow_per_filter_sums():
+    df = frame([good_row(1, fid=1), good_row(2, fid=2, nbad=3),
+                good_row(3, fid=2, ndethist=2)])
+    _, flow = cuts.apply_cuts(df, neighbour_count=pd.Series(0, index=df.candid), night="20180601")
+    assert set(flow.night) == {"20180601"}
+    for fid, grp in flow.groupby("fid"):
+        start = grp[grp.cut == "start"].iloc[0]
+        last = grp[grp.cut == "C7"].iloc[0]
+        assert grp[grp.cut != "start"].n_removed.sum() == start.n_in - last.n_out
+    assert flow[(flow.cut == "C4") & (flow.fid == 2)].iloc[0].n_removed == 1
+
+
+# ---------------------------------------------------------------- labels
+def test_labels_priority_asteroid_star_unexplained():
+    df = frame([good_row(1, ssdistnr=5.0, distpsnr1=1.0, sgscore1=0.9),   # asteroid > star
+                good_row(2, ssdistnr=50.0, distpsnr1=1.0, sgscore1=0.9),  # star
+                good_row(3, distpsnr1=1.0, sgscore1=0.4),                 # unexplained
+                good_row(4, ssdistnr=-1.0)])                              # unexplained
+    out = cuts.label_groups(df, gaia_candids={4})
+    g = dict(zip(out.candid, out.group))
+    assert g == {1: "asteroid", 2: "star", 3: "unexplained", 4: "star"}  # Gaia rescues 4
+
+
+def test_labels_train_via_tracklets_module(monkeypatch):
+    fake = types.ModuleType("tracklets")
+
+    def label_exposures(d):
+        return pd.DataFrame({"candid": d["candid"], "is_train": d["candid"] == 2})
+
+    fake.label_exposures = label_exposures
+    monkeypatch.setitem(sys.modules, "tracklets", fake)
+    df = frame([good_row(1, ssdistnr=1.0), good_row(2, ssdistnr=1.0)])
+    out = cuts.label_groups(df)
+    assert dict(zip(out.candid, out.group)) == {1: "asteroid", 2: "train"}  # train wins
+
+
+def test_labels_no_tracklets_module_skips_train(monkeypatch):
+    monkeypatch.setitem(sys.modules, "tracklets", None)  # forces ImportError path? None -> AttributeError guard
+    # sys.modules[name]=None makes `import tracklets` raise ImportError.
+    df = frame([good_row(1)])
+    out = cuts.label_groups(df)
+    assert out.iloc[0]["group"] == "unexplained"
+
+
+def test_gaia_xmatch_batched_mock():
+    df = frame([good_row(1), good_row(2), good_row(3)])
+    seen = []
+
+    def fake_query(batch, radius):
+        seen.append(len(batch))
+        return {"candid": [batch["candid"].iloc[0]]}
+
+    got = cuts.gaia_xmatch_candids(df, batch_size=2, query_func=fake_query)
+    assert seen == [2, 1]
+    assert got == {1, 3}
