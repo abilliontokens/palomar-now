@@ -153,6 +153,7 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     proc = subprocess.Popen(f"set -o pipefail; curl -sS --fail -A '{UA}' '{url}' | gzip -dc", shell=True,
                             stdout=subprocess.PIPE, executable="/bin/bash")
     tar = None
+    truncated = False
     try:
         try:
             tar = tarfile.open(fileobj=proc.stdout, mode="r|")
@@ -161,10 +162,30 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
             # zero-alert night (curl's exit status below still catches a failed download).
             if "empty file" not in str(e):
                 raise
-        for member in tar or ():
+        members = iter(tar or ())
+        while True:
+            try:
+                member = next(members)
+            except StopIteration:
+                break
+            except tarfile.ReadError as e:
+                # Some UW tarballs hold a cut-off tar archive inside a complete gzip stream.
+                # Alerts before the cut are intact; the night is flagged and excluded from the
+                # primary analysis. If the download itself failed, curl's exit status raises below.
+                if "unexpected end of data" not in str(e):
+                    raise
+                truncated = True
+                break
             if not member.isfile() or not member.name.endswith(".avro"):
                 continue
-            alert = dec.decode(tar.extractfile(member).read())
+            try:
+                data = tar.extractfile(member).read()
+            except tarfile.ReadError as e:
+                if "unexpected end of data" not in str(e):
+                    raise
+                truncated = True
+                break
+            alert = dec.decode(data)
             n_alerts += 1
             c = alert["candidate"]
             p = pids.get(c["pid"])
@@ -207,6 +228,7 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     summary = {
         "night": night, "n_alerts": n_alerts, "n_oneoff": oneoff.n, "n_sample": sample.n,
         "n_pids": len(pids), "seconds": round(time.time() - t0, 1), "partial": bool(limit_alerts),
+        "truncated": truncated,
         "kept_bytes": sum(f.stat().st_size for f in out.glob("*.parquet")),
     }
     if not limit_alerts:
