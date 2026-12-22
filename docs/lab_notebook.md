@@ -60,3 +60,16 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - `Movers`: same-night linking of one-offs into moving-object candidates, calibrated on known asteroids, with a time-shifted null checked in and out of the shadow.
   - `ControlCheck`: the end-to-end runner on all tuning nights for every group, and whether ecliptic-latitude strata and excluding asteroids and stars from the primary sample are needed.
   Amendment 2 waits for both.
+- **Moving-object linking** (`src/movers.py`, `docs/movers.md`): same-night pairing catches 94% of known asteroids that have a same-night partner. The chance-pairing rate is 68% inside the GEO umbra and 49% outside, so pair labels would bias the shadow test and are not used to remove flashes. The ≥3-epoch tracklet label is kept for ranking Q3 candidates.
+- **Control check on 195 tuning nights** (`docs/control_check_tuning.md`, runner `src/run_shadow_test.py`):
+  - Glint trains: **R = 0** in the GEO umbra (observed 0, expected 108.9). The positive control works.
+  - Known asteroids: R = 5.0 with the preregistered Galactic strata; 1.68 [1.53, 1.74] once ecliptic-latitude bands are added.
+  - Unexplained: 1.64 [1.24, 1.95], with placebos 0.97–1.06. The unexplained group behaves like uncatalogued asteroids near opposition.
+  - Consequence: a POSS-I-style test on all ZTF one-off flashes finds an in-shadow **excess** driven by asteroids, not a deficit.
+- **Next before Amendment 2:** ecliptic-latitude strata; primary Q2 sample = unexplained (no asteroids, stars, trains or satellites); satellite labels from the TLE snapshots (built 2018-05-31 to 2026-12-18, 3,124 days); and an asteroid-template statistic D = R_unexplained / R_known-asteroids (magnitude-reweighted), tested for null behaviour and power on tuning nights.
+- Image-metadata download (`pn-irsa`) finished. `pn-tlesnap` finished.
+- **IRSA chunks with zero rows.**
+  - 2021-12-b, 2022-01-a and 2022-03-b are real gaps: the UW tarballs for those nights are empty (74 bytes) and a TAP COUNT returns 0, so ZTF was not observing.
+  - 2026-11-a, 2026-11-b and 2026-12-a return 0 rows, and 2026-10-b only 87,967, although UW has full alert tarballs for those nights (e.g. 20261105 is 14.5 GB). IRSA has not yet published metadata for the most recent months.
+  - Nights without IRSA metadata have no denominator and are left out of the primary analysis. Before the main run, the chunks from 2026-10-b onward will be deleted and re-fetched so any newly published metadata is used.
+- Streaming retries: UW connection time-outs (curl 56) are being retried automatically. The Feb 2020 nights that failed before the truncation fix are now done (flagged truncated).
