@@ -33,23 +33,28 @@ the exposure segment):
 | literal | GEO | 3.2″ | 7.7″ | 12.7″ | 55″ |
 | literal | MEO | 14.0″ | 50.0″ | 798″ | 1,063″ |
 | literal | LEO | 394″ | 1,807″ | 4,500″ | 75″ |
-| secure | GEO | 3.2″ | 7.6″ | 10.7″ | 48″ |
-| secure | MEO | 12.9″ | 31.8″ | 65.4″ | 118″ |
-| secure | LEO | 35.5″ | 88.1″ | 93.4″ | 580″ |
+| secure | GEO | 3.2″ | 7.6″ | 10.7″ | 49″ |
+| secure | MEO | 13.4″ | 31.8″ | 65.4″ | 82″ |
+| secure | LEO | 30.4″ | 88.1″ | 93.4″ | 580″ |
 
 **Recommended per-class thresholds** (secure-set per-flash p90):
 GEO $d_x=7.6″$, MEO $d_x=31.8″$, LEO $d_x=88.1″$; $d_a=0$ in all classes
-(p90). If ~99% per-flash completeness on $d_a$ is wanted instead, use
-the $d_a$ p99 values in the table (GEO 48″, MEO 118″, LEO 580″).
-Tracklet-level recall at the secure thresholds (secure set): GEO
-213/233, MEO 51/56, LEO 9/10. Matched TLE ages (secure): median 0.75 d,
-p90 1.26 d, p99 3.28 d.
+(p90). $d_a$ tolerance sensitivity (same $d_x$ cuts, secure set):
 
-False-match rates under ±1 h / ±2 h time shifts (4 shifts pooled),
-at the **secure thresholds**: tracklet-level **2/2,024 = 0.10%**
-(LEO 2/829; MEO, GEO 0); per-flash **120/12,769 = 0.94%**
-(LEO 1.3–2.8% per shift, MEO 3/3,045, GEO 1/4,224).
-At the **literal thresholds** (LEO $d_x$ p90 = 1,807″): tracklet-level
+| $d_a$ cut | completeness per-flash GEO/MEO/LEO | completeness tracklet GEO/MEO/LEO | false tracklet-level (pooled) | false per-flash (pooled) |
+|---|---|---|---|---|
+| 0 | 82.1% / 84.0% / 88.9% | 213/233, 51/56, 9/10 | 2/2,024 = 0.10% (LEO 2/829; MEO/GEO 0) | 121/12,763 = 0.95% (LEO 116/5,510 = 2.11%; MEO 4/3,045; GEO 1/4,208) |
+| p99: GEO 49″, MEO 82″, LEO 580″ | 89.0% / 89.5% / 89.8% | 213/233, 51/56, 9/10 (unchanged) | 2/2,024 = 0.10% (identical) | 122/12,763 = 0.96% (LEO 117/5,510) |
+
+So relaxing $d_a$ from 0 to the per-class p99 buys ~5–7 points of
+per-flash completeness for GEO/MEO (tracklet completeness unchanged,
+since tracklet medians of $d_a$ are already ≤ p99 whenever $d_x$
+passes) at no measurable false-match cost (+1 LEO flash in 12,763).
+Recommend adopting $d_x$ = secure p90 with $d_a$ = secure p99
+(GEO 49″, MEO 82″, LEO 580″) rather than the fragile $d_a=0$.
+Matched TLE ages (secure): median 0.75 d, p90 1.26 d, p99 3.28 d.
+
+False-match rates at the literal thresholds (LEO $d_x$ p90 = 1,807″):
 10.8% (LEO 23–31% per shift), per-flash 20.7% (LEO 42–55%) — the literal
 LEO threshold is unusable and should not be adopted.
 
@@ -97,6 +102,12 @@ propagates and failed objects are masked wholesale; tracklet object
 selection by per-flash mode voting — replaced by joint median selection
 (per-flash winners are meaningless for fast LEO: many spurious long
 tracks pass exactly through any single flash).
+Calibration also originally cached one TLE set per calendar day; it now
+keys the matcher by exact mid-exposure time (preregistration section 6:
+last epoch *before mid-exposure*). Re-running with that fix changed
+quantiles by ≤0.3 points and false counts by ≤1 flash; thresholds here
+are from the as-of-correct rerun (hence e.g. MEO secure $d_a$ p99 = 82″,
+not the 118″ of the day-cached pass).
 
 ## TLE store (`src/tle_store.py`)
 

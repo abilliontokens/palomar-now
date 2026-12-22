@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import functools
 import json
 import sys
 from collections import Counter
@@ -96,19 +97,18 @@ def alt_class(alt_km: float) -> str:
     return "?"
 
 
-_matchers: dict[str, satmatch.ExposureMatcher] = {}
 _store: TLEStore | None = None
 
 
+@functools.lru_cache(maxsize=2)
 def get_matcher(jd_mid: float) -> satmatch.ExposureMatcher:
-    from astropy.time import Time
+    """Matcher with the TLE set as of exactly this exposure's mid time.
 
-    day = Time(float(jd_mid), format="jd", scale="utc").to_datetime().date().isoformat()
-    m = _matchers.get(day)
-    if m is None:
-        m = satmatch.ExposureMatcher.from_store(_store, float(jd_mid))
-        _matchers[day] = m
-    return m
+    Keyed by the exposure time, not the calendar day: preregistration section 6
+    requires TLE epochs before mid-exposure.  The small cache serves tracklets
+    sharing one exposure.
+    """
+    return satmatch.ExposureMatcher.from_store(_store, jd_mid)
 
 
 def match_tracklet(ra, dec, jd0: float, shift_s: float = 0.0):
@@ -183,6 +183,7 @@ def main(argv=None) -> int:
     ap.add_argument("--start", default="2019-11-01")
     ap.add_argument("--end", default="2021-07-25")
     ap.add_argument("--nights", default="", help="comma list YYYYMMDD (default: all tuning nights in range)")
+    ap.add_argument("--skip-main", action="store_true", help="reuse existing tracklets/perflash CSVs; only run shifts")
     args = ap.parse_args(argv)
 
     global _store
@@ -209,6 +210,7 @@ def main(argv=None) -> int:
     rows = []
     pf_rows = []
     by_tid = {}
+    skip_main = args.skip_main and (out_dir / "tracklets.csv").exists() and (out_dir / "perflash.csv").exists()
     for night in nights:
         try:
             df = fetch_tracklets(night, Path(args.fink_cache))
@@ -220,6 +222,8 @@ def main(argv=None) -> int:
             continue
         for tid, g in df.groupby("tracklet"):
             by_tid[(night, tid)] = (g.ra.values, g.dec.values, float(g.jd.min()))
+            if skip_main:
+                continue
             rec, pf = match_tracklet(g.ra.values, g.dec.values, float(g.jd.min()))
             if rec is None:
                 print(f"{night} {tid}: no TLE snapshot, skipped", flush=True)
@@ -237,10 +241,15 @@ def main(argv=None) -> int:
                     })
         print(f"{night}: {df.tracklet.nunique()} tracklets -> {len(rows)} cumulative", flush=True)
 
-    tk = pd.DataFrame(rows)
-    pf = pd.DataFrame(pf_rows)
-    tk.to_csv(out_dir / "tracklets.csv", index=False)
-    pf.to_csv(out_dir / "perflash.csv", index=False)
+    if skip_main:
+        tk = pd.read_csv(out_dir / "tracklets.csv")
+        pf = pd.read_csv(out_dir / "perflash.csv")
+        print(f"skip-main: loaded {len(tk)} tracklets, {len(pf)} flashes", flush=True)
+    else:
+        tk = pd.DataFrame(rows)
+        pf = pd.DataFrame(pf_rows)
+        tk.to_csv(out_dir / "tracklets.csv", index=False)
+        pf.to_csv(out_dir / "perflash.csv", index=False)
 
     have_tk = tk[(tk.dx_med_deg + tk.da_med_deg) < 0.5]
     have_keys = set(zip(have_tk.night.astype(str).str.zfill(8), have_tk.tracklet))
@@ -278,7 +287,20 @@ def main(argv=None) -> int:
         per_class_q_secure[cname] = {"n_flashes": int(len(g)), "n_tracklets": int((secure_tk.alt_class == cname).sum()), **q}
         thresholds_secure[cname] = (q["dx_deg"]["0.9"], q["da_deg"]["0.9"])
     print("secure-subset thresholds:", thresholds_secure, flush=True)
-    thr_sets = {"literal": thresholds, "secure": thresholds_secure}
+    thresholds_da99 = {c: (thresholds_secure[c][0], per_class_q_secure[c]["da_deg"]["0.99"]) for c in thresholds_secure}
+    thr_sets = {"literal": thresholds, "secure": thresholds_secure, "secure_da99": thresholds_da99}
+    completeness = {}
+    for cname, (dx90, _da90) in thresholds_secure.items():
+        g = secure_pf[secure_pf.alt_class == cname]
+        gt = secure_tk[secure_tk.alt_class == cname]
+        da99 = thresholds_da99[cname][1]
+        completeness[cname] = {
+            "perflash_da0": float(((g.dx_deg <= dx90) & (g.da_deg <= 0.0)).mean()),
+            "perflash_da99": float(((g.dx_deg <= dx90) & (g.da_deg <= da99)).mean()),
+            "tracklet_da0": [int(((gt.dx_med_deg <= dx90) & (gt.da_med_deg <= 0.0)).sum()), int(len(gt))],
+            "tracklet_da99": [int(((gt.dx_med_deg <= dx90) & (gt.da_med_deg <= da99)).sum()), int(len(gt))],
+        }
+    print("secure completeness:", completeness, flush=True)
 
     # tracklet-level recall at per-class thresholds (have-set)
     def tk_pass(r):
@@ -323,8 +345,7 @@ def main(argv=None) -> int:
                 a["pf_per"].update(per_i)
         row = {"shift_h": shift_h}
         for name, a in agg.items():
-            pfx = "tk" if name == "literal" else "tks"
-            pfxf = "pf" if name == "literal" else "pfs"
+            pfx, pfxf = {"literal": ("tk", "pf"), "secure": ("tks", "pfs"), "secure_da99": ("tk99", "pf99")}[name]
             row[f"{pfx}_n"] = a["tk_n"]
             row[f"{pfx}_n_false"] = a["tk_pass"]
             row[f"{pfx}_false_rate"] = (a["tk_pass"] / a["tk_n"]) if a["tk_n"] else np.nan
@@ -349,6 +370,8 @@ def main(argv=None) -> int:
         "per_class_perflash_quantiles_secure_deg": per_class_q_secure,
         "thresholds_secure_deg": {c: {"d_x": v[0], "d_a": v[1]} for c, v in thresholds_secure.items()},
         "n_secure_tracklets": int(len(secure_tk)),
+        "thresholds_secure_da99_deg": {c: {"d_x": v[0], "d_a": v[1]} for c, v in thresholds_da99.items()},
+        "completeness_secure": completeness,
         "recommended_thresholds_deg": {c: {"d_x": v[0], "d_a": v[1]} for c, v in thresholds.items()},
         "tracklet_recall_at_thresholds": {
             "overall": [int(have_tk["pass"].sum()), int(len(have_tk))],
