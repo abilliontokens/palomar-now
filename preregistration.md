@@ -105,4 +105,37 @@ If a negative control fails, the method is treated as broken: the cause is found
 
 ## 11. Amendments
 
-None yet. Each amendment gets a dated entry here, stating what changed and why, committed before the main sample is opened.
+Each amendment gets a dated entry here, stating what changed and why, committed before the main sample is opened.
+
+### Amendment 1 (2026-12-22): decided on tuning nights and on image-level data only
+
+The evidence for each item is in the file named. None used main-sample candidate data.
+
+1. **Train rule (section 4).** The glint-train finder runs on Fink's production pool, the C1-passing alerts with `rb >= 0.55`, instead of on all C1-passing alerts.
+   - With this pool the port reproduces the Fink service exactly on tuning night 2019-11-19: 14 trains and 128 alerts, identical IDs.
+   - Without it, precision is 0.48. The unrestricted pool is also O(N³)-slow on dense exposures.
+   - Evidence: `src/tracklets.py`, lab notebook.
+2. **C5 point-like window (section 4).** `0.6 × seeing_px <= fwhm <= 1.6 × seeing_px`, replacing 0.7–1.5; `elong <= 1.5` is unchanged.
+   - On tuning nights it raises train retention from 39% to 68% and asteroid retention from 87% to 92%.
+   - Evidence: `docs/tuning_notes.md`.
+3. **Star group (section 4).** The Gaia part of the star label uses the alert's own `neargaia` field (nearest Gaia source within 1.5″) instead of a Gaia DR3 cross-match. The CDS cross-match service took over 10 minutes for 2 rows, which rules it out for millions of flashes. Gaia DR3 is checked for every dossier candidate (section 9).
+4. **Satellite matching (section 6).**
+   - The calibration set is redefined as **secure** tracklets: Fink glint trains with a catalogued object within 0.05°.
+     - The preregistered 0.5° neighbourhood admitted chance neighbours in the dense LEO population: 23 of 33 LEO tracklets have no catalogued object within ~800″ even with ±120 s time shifts.
+     - At the 0.5°-based thresholds, LEO false matches reached 42–55% per flash.
+   - Thresholds are set per altitude class of the matched object. The cross-track distance `d_x` is the secure-set per-flash 90th percentile. The along-track overshoot `d_a` is the secure-set 99th percentile, because a tolerance of 0 (the 90th percentile) is fragile and the 99th percentile costs no measurable false matches.
+     | Class | `d_x` | `d_a` |
+     |---|---|---|
+     | GEO | 7.6″ | 49″ |
+     | MEO | 31.8″ | 82″ |
+     | LEO | 88.1″ | 580″ |
+   - Measured on tuning nights (±1 h and ±2 h shifts pooled):
+     - per-flash completeness: 89.0% GEO, 89.5% MEO, 89.8% LEO;
+     - false matches: 0.10% of tracklets and 0.96% of flashes (LEO 2.1%, MEO 0.13%, GEO 0.02%).
+   - The matcher uses, for each object, the last TLE at or before mid-exposure, no more than 14 days old.
+   - Evidence: `docs/satmatch_calibration.md`.
+5. **Image area in the region (section 7).** The 7 × 7 grid uses cell-centre sightlines (midpoint rule), not corner-to-corner endpoints. The endpoint grid biased R by +2.3% in simulations with uniform flash positions; the midpoint grid gives R = 1.002. Evidence: `docs/power_tests.md`.
+6. **Placebo regions (section 8).** Placebos are evaluated for both the umbra and the DFS at 42,164 km. The DFS placebos are additional controls.
+7. **Truncated nights (section 2).** Some UW tarballs contain a tar archive cut off partway, for example 20200211: GNU `tar` stops after 103,241 of its members although the gzip download is complete. These nights are flagged `truncated` and excluded from the primary analysis, both the flashes and the images. Including them is reported as a sensitivity check. Evidence: lab notebook.
+
+Still open before the cuts are frozen: C3 in the `drb` era (the `drb` field is absent before 2019-06-06), and the final tuning-night cut-flow with these changes. They are fixed in Amendment 2, which freezes every threshold.
