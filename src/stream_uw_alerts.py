@@ -38,6 +38,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 
+import blind
 import diskguard
 
 BASE_URL = "https://ztf.uw.edu/alerts/public/"
@@ -242,8 +243,12 @@ def main() -> None:
         nights = [n for n in available if a <= n <= b]
     else:
         nights = args.nights.split(",")
-    todo = [n for n in nights if not (OUT / n / "done.json").exists()]
-    log.info("%d nights requested, %d to do", len(nights), len(todo))
+    # Tuning nights first, so method tuning (preregistration section 3) can start while the main
+    # sample is still downloading.
+    todo = sorted((n for n in nights if not (OUT / n / "done.json").exists()),
+                  key=lambda n: (not blind.is_tuning(n), n))
+    log.info("%d nights requested, %d to do (%d tuning)", len(nights), len(todo),
+             sum(map(blind.is_tuning, todo)))
     if args.limit_alerts:
         for n in todo:
             log.info("pilot %s", json.dumps(process_night(n, args.limit_alerts)))
