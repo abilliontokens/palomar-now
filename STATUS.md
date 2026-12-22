@@ -3,12 +3,12 @@
 | Phase | State | Gate |
 |---|---|---|
 | 0 Setup | done 2026-12-22 | environments import on PC and server; disk guard tested; Space-Track login verified |
-| 1 Prior-work dossier | done 2026-12-22 (docs/prior_work.md, docs/code_review.md) | no existing publication already answers Q1–Q3 |
-| 2 Pre-registration | in progress; shadow implementations agree (test_shadow_agreement.py) | |
-| 3 Data download | not started | |
-| 4 Candidates / cut-flow | not started | |
-| 5 Satellite + asteroid matching | not started | |
-| 6 Shadow test | not started | |
+| 1 Prior-work dossier | done 2026-12-22 (`docs/prior_work.md`, `docs/code_review.md`, `docs/data_access.md`) | no existing publication already answers Q1–Q3 (passed) |
+| 2 Pre-registration | v1.0 committed 2026-12-22; cuts to be frozen by amendment after tuning | committed before any candidate-level analysis (passed) |
+| 3 Data download | running on server | every night accounted for; exposure count matches IRSA; disk under cap |
+| 4 Candidates / cut-flow | code in progress | |
+| 5 Satellite + asteroid matching | code in progress | |
+| 6 Shadow test | code in progress; two shadow implementations agree (0.0054°) | |
 | 7 Detection rate / power | not started | |
 | 8 Follow-up | not started | |
 | 9 POSS-I link | not started | |
@@ -16,8 +16,10 @@
 | 11 Paper | not started | |
 | 12 Video | not started | |
 
-## Running jobs
-None.
+## Running jobs (server `ubuntu-shared`, `~/et-study/palomar-now`, check with `src/jobs.sh status`)
+- `pn-alerts`: UW alert stream, 6 workers, tuning nights first. Several days.
+- `pn-irsa`: IRSA science-image metadata, half-month chunks 2018-03 onward. A few hours.
+- `pn-tle`: Space-Track `gp_history` 2021 onward in 7-day windows, then full SATCAT. ~2 hours.
 
 ## Candidates
-None yet.
+None yet (main sample closed).
