@@ -1,0 +1,74 @@
+{
+  "alert_n": 4170527,
+  "alert_and_now": 4168852,
+  "frac_alert_recovered_now": 0.9995983721002166,
+  "name_agree_norm_frac_of_both": 0.983932986827069,
+  "name_agree_raw_frac_of_both": 0.9800472648105522,
+  "offset_minus_ssdistnr_pct": {
+    "5": -3.6627232203875035,
+    "25": 0.14324357664794016,
+    "50": 0.4475629664478471,
+    "75": 0.6912082260422406,
+    "95": 1.0500601192306083
+  },
+  "offset_minus_ssdistnr_abs_gt5_frac": 0.030067989940635934,
+  "now_only_n": 40833,
+  "now_only_frac_of_now": 0.009699775636419352,
+  "nearest_offset_bins": {
+    "0-1": 3840665,
+    "1-2": 360315,
+    "2-5": 7462,
+    "5-10": 1243,
+    "10-20": 860,
+    "20-60": 7094,
+    "60-300": 79281,
+    "300-1080": 80791,
+    "1080-1000000000.0": 1329
+  },
+  "n_with_candidate_lt_1080": 4379040,
+  "matched_offset_pct_arcsec": {
+    "50": 0.5550779009806946,
+    "90": 0.9690912035396302,
+    "95": 1.135859175489696,
+    "99": 1.5121476570807895,
+    "100": 9.99466840619577
+  },
+  "now_only_unnumbered_n": 8152,
+  "now_only_numbered_n": 32646,
+  "now_only_disc_year_pct": {
+    "0": 1991.0,
+    "25": 2013.0,
+    "50": 2017.0,
+    "75": 2020.0,
+    "100": 2026.0
+  },
+  "now_only_disc_after_alert_year_frac": 0.011530912659470068,
+  "vmag_minus_magpsf_pct": {
+    "5": -0.5070725046019504,
+    "50": 0.18753387550152212,
+    "95": 0.5360645927607969
+  },
+  "ast_rate_deg_day_pct": {
+    "50": 0.19299224159094935,
+    "95": 0.3562739347784513,
+    "99": 0.48963563769336527,
+    "100": 3.9453895943743578
+  },
+  "skybot_validation_fixed": {
+    "skybot_n_ok": 190,
+    "skybot_errors": 10,
+    "skybot_nearest_le10_n": 160,
+    "our_now_n_in_sample": 178,
+    "both_le10_n": 160,
+    "skybot_dist_minus_our_offset_pct": {
+      "5": -0.8781161278480806,
+      "50": -0.3737888214958625,
+      "95": 0.021665940560009256
+    },
+    "skybot_name_norm_agree_frac_both": 0.99375,
+    "our_now_but_skybot_gt10_n": 0,
+    "skybot_le10_but_not_our_now_n": 0,
+    "our_now_but_skybot_gt10_examples": [],
+    "skybot_le10_but_not_our_now_examples": []
+  }
+}
