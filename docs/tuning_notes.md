@@ -145,3 +145,85 @@ C3 glint loss; (2) drb era/threshold once drb nights exist; (3) Gaia
 crossmatch route (CDS XMatch unverifiable today); (4) tracklet runtime on
 large exposures; (5) whether `[0.6,1.6]` should be revisited once train
 labels exist for more tuning nights (current train evidence is 3 nights).
+
+---
+
+## Follow-up 2026-12-22 (parent decisions; supersedes proposals above where they differ)
+
+Implemented in `src/cuts.py`: C5 window **[0.6, 1.6]** (elong ≤1.5 unchanged);
+train labels via `tracklets.label_exposures(..., cuts="fink_rb")` (Fink
+production pool, rb ≥0.55); star = (distpsnr1 ∈ [0,1.5] ∧ sgscore1 ≥0.5) ∨
+canonical `neargaia ∈ [0,1.5]`; Gaia XMatch kept only as the optional
+`gaia_xmatch_candids` dossier function; cut-flow carries a per-night
+`truncated` flag (from done.json; missing key = False; truncated nights
+excluded from primary aggregates).
+
+**neargaia confirmed:** ZTF avro schema says “distance to closest source from
+[the] Gaia catalog irrespective of magnitude; if exists within 90 arcsec
+[arcsec]” (schema text names Gaia DR1; treat catalogue version as pipeline-
+dependent). Empirically on 7,197,603 tuning C1 rows: sentinel **−999** on
+1.6% (all negative values are −999), otherwise 0–90″ (median 16.1″); 11.25%
+lie in [0,1.5]. Units are arcsec; the [0,1.5] lower bound excludes the sentinel.
+
+### C3 in the drb era (153 tuning nights ≥2019-06-07 with drb; 5,717,451 C1 rows)
+
+`drb` first appears on tuning night **2019-06-23** and is non-null on 100%
+of rows thereafter. Retention (train = Fink fink_rb pool, so rb ≥0.55 is
+100% by construction — the drb number is the informative one):
+
+| subset | n | drb ≥0.5 | rb ≥0.55 | drb-only | rb-only |
+|---|---:|---:|---:|---:|---:|
+| train (fink_rb) | 18,400 | **0.611** | 1.000 | 0.000 | 0.389 |
+| asteroid (0≤ssdistnr<1″) | 2,389,908 | **0.991** | 0.895 | 0.101 | 0.005 |
+| other | 3,309,143 | 0.268 | 0.178 | 0.106 | 0.015 |
+
+drb quantiles: train {25%: 0.042, median: 0.929, 75%: 1.0} (bimodal);
+asteroid {5%: 0.979, median: 1.0}; other {median: 0.006, 75%: 0.662}.
+**Proposed final C3: keep the preregistered rule (drb ≥0.5 where drb exists,
+else rb ≥0.55).** Evidence: drb retains 99.1% of known asteroids vs 89.5%
+for rb, at the cost of passing more "other" rows (26.8% vs 17.8%) and
+dropping 38.9% of the Fink train pool. If the parent wants the train pool
+protected, the union rule (drb ≥0.5 ∨ rb ≥0.55) retains 100% train / 99.6%
+asteroid / 28.4% other — numbers supplied for that decision; the code
+currently implements the preregistered drb-preferred rule.
+
+### Full cut-flow rerun (249 tuning nights done; 188 with oneoff data)
+
+Primary aggregates exclude 6 truncated nights (2020-02-03/11/13/14/16/19)
+and 25 nights from 2023-10-19 onward whose IRSA half-month file is not yet
+downloaded (163 IRSA-present nights; 157 in primary). C2 isolation is
+**tuning-only/incomplete** as before (3.5% of tuning rows have a tuning
+neighbour ≤1.5″). Updated cuts (C5 [0.6,1.6]):
+
+| cut | fid 1 removed | fid 2 removed | all removed | all remaining |
+|---|---:|---:|---:|---:|
+| start | — | — | — | 7,255,800 |
+| C1 | 365,916 | 491,033 | 856,949 | 6,398,851 |
+| C2 | 45,482 | 74,629 | 120,111 | 6,278,740 |
+| C3 | 1,147,807 | 1,930,480 | 3,078,287 | 3,200,453 |
+| C4 | 5,355 | 10,340 | 15,695 | 3,184,758 |
+| C5 | 175,352 | 241,678 | 417,030 | 2,767,728 |
+| C6 | 48,437 | 66,286 | 114,723 | 2,653,005 |
+| C7 | 82,394 | 106,913 | 189,307 | **2,463,698** |
+
+Truncated nights (excluded above): 208,989 rows in, 77,967 survivors.
+
+**Groups on primary survivors** (train from fink_rb labelling of C1 rows;
+19,646 train members survey-wide on tuning nights): asteroid 2,223,368
+(90.2%), unexplained 218,068 (8.9%), star 13,465 (0.5%), train 8,797 (0.36%).
+By fid — fid 1: asteroid 741,911 / unexplained 54,436 / star 6,159 / train
+3,413; fid 2: 1,481,457 / 163,632 / 7,306 / 5,384. (Satellite labelling not
+yet implemented.) Note the train-survivor count is now consistent with the
+fink_rb pool by construction: most pool members also pass C5/C6.
+
+**Survivors per image (primary):** denominator 2,410,408 images
+(`pids.parquet` rows, non-truncated, IRSA-present nights) → **1.022
+survivors/image** overall; fid 1: 805,919/1,106,751 = **0.728**; fid 2:
+1,657,779/1,303,657 = **1.272**. (Unexplained-only rate: 218,068/2,410,408
+= 0.0905/image overall.)
+
+Remaining open items: union-vs-drb-preferred C3 decision (above); CDS XMatch
+still unverifiable live (now optional/dossier-only, so no longer blocking);
+fink_rb tracklet labelling ran over all 188 nights in ~15 s total
+(6 workers) — the earlier runtime blow-up was specific to the C1 pool on
+large exposures and does not affect the production pool.

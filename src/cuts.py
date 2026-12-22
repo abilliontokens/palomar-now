@@ -40,18 +40,20 @@ class Thresholds:
     rb_min: float = 0.55
     # C4 (fixed)
     mindtoedge_min: float = 20.0  # pixels
-    # C5 *(tuned)*: fwhm in pixels vs image seeing converted to pixels.
-    fwhm_lo: float = 0.7
-    fwhm_hi: float = 1.5
+    # C5 *(tuned, frozen 2026-12-22 on tuning evidence)*: fwhm in pixels vs
+    # image seeing converted to pixels; see docs/tuning_notes.md.
+    fwhm_lo: float = 0.6
+    fwhm_hi: float = 1.6
     elong_max: float = 1.5
     # C6 (fixed) is the Karpov & Peloton locus coded in Fink; see _c6_mask.
     # C7 (fixed)
     infobits_required: int = 0
-    # Group labels (fixed, preregistration section 4 table)
+    # Group labels
     asteroid_max_ssdistnr: float = 10.0  # arcsec
-    star_max_distpsnr1: float = 1.5  # arcsec
+    star_max_distpsnr1: float = 1.5  # arcsec, lower bound 0 (sentinels excluded)
     star_min_sgscore1: float = 0.5
-    gaia_radius_arcsec: float = 1.5
+    star_max_neargaia: float = 1.5  # arcsec to nearest Gaia source, [0, this]
+    gaia_radius_arcsec: float = 1.5  # optional XMatch dossiers only
 
 
 def _num(df: pd.DataFrame, name: str) -> pd.Series:
@@ -299,14 +301,17 @@ def cut_masks(df: pd.DataFrame, thr: Thresholds = Thresholds(),
 
 def apply_cuts(df: pd.DataFrame, irsa: pd.DataFrame | None = None, night: str = "",
                neighbour_count: pd.Series | Mapping | None = None,
-               thr: Thresholds = Thresholds()) -> tuple[pd.DataFrame, pd.DataFrame]:
+               thr: Thresholds = Thresholds(), truncated: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Apply C1-C7 in order to one night's rows joined to IRSA on pid.
 
     Returns ``(survivors, cutflow)``.  Survivors keep every input column plus
     the IRSA columns, ``neighbour_count``, ``seeing_px`` and ``fwhm_ratio``.
     ``cutflow`` is long: one row per cut per filter with columns
-    ``night, fid, cut, n_in, n_removed, n_out`` (plus a ``start`` row), so
-    counts removed by each cut are recorded per night and per filter.
+    ``night, fid, cut, n_in, n_removed, n_out, truncated`` (plus a ``start``
+    row), so counts removed by each cut are recorded per night and per
+    filter.  ``truncated`` is the night's done.json flag (missing key =
+    False); truncated nights are excluded from the primary analysis by the
+    caller, who must filter on this column.
     """
     work = join_irsa(df, irsa)
     if neighbour_count is not None and "candid" in work.columns:
@@ -335,7 +340,7 @@ def apply_cuts(df: pd.DataFrame, irsa: pd.DataFrame | None = None, night: str = 
     for fid_val, grp_alive in [(v, alive[fid == v]) for v in pd.unique(fid)]:
         in_grp = fid == fid_val
         n = int(in_grp.sum())
-        rows.append({"night": night, "fid": fid_val, "cut": "start",
+        rows.append({"night": night, "fid": fid_val, "cut": "start", "truncated": truncated,
                      "n_in": n, "n_removed": 0, "n_out": n})
     for cut, mask in masks.items():
         before = alive
@@ -344,11 +349,11 @@ def apply_cuts(df: pd.DataFrame, irsa: pd.DataFrame | None = None, night: str = 
             in_grp = fid == fid_val
             n_in = int((before & in_grp).sum())
             n_out = int((after & in_grp).sum())
-            rows.append({"night": night, "fid": fid_val, "cut": cut,
+            rows.append({"night": night, "fid": fid_val, "cut": cut, "truncated": truncated,
                          "n_in": n_in, "n_removed": n_in - n_out, "n_out": n_out})
         alive = after
     survivors = work.loc[alive].copy()
-    return survivors, pd.DataFrame(rows, columns=["night", "fid", "cut", "n_in", "n_removed", "n_out"])
+    return survivors, pd.DataFrame(rows, columns=["night", "fid", "cut", "n_in", "n_removed", "n_out", "truncated"])
 
 
 # ---------------------------------------------------------------------------
@@ -472,13 +477,18 @@ def label_groups(df: pd.DataFrame, thr: Thresholds = Thresholds(),
     asteroid > star > unexplained.  (Labelling removes nothing.)
 
     Train: ``tracklets.label_exposures`` is called when the module is
-    importable (skipped silently only on ImportError).  Per the preregistration
-    it should run on all C1-passing alerts of the exposure, so pass that frame
-    as ``train_frame`` in production; by default the survivors themselves are
-    labelled.  Satellite: comes later (section 6) -- a pre-existing bool
-    ``satellite_match`` column, if present, is honoured.  Star via Gaia:
-    pass ``gaia_candids`` (from :func:`gaia_xmatch_candids`) or set
-    ``do_gaia_xmatch=True`` to run the crossmatch here on these rows.
+    importable (skipped silently only on ImportError), always with
+    ``cuts="fink_rb"`` (Fink's production pool, rb >= 0.55; parent decision
+    2026-12-22 superseding the preregistration's C1-pool rule, to be logged
+    in the section-11 amendment).  Pass all C1-passing alerts of the
+    exposure as ``train_frame`` in production; by default the survivors
+    themselves are labelled.  Satellite: comes later (section 6) -- a
+    pre-existing bool ``satellite_match`` column, if present, is honoured.
+    Star: (distpsnr1 in [0, 1.5] and sgscore1 >= 0.5) or neargaia in
+    [0, 1.5] (arcsec to the nearest Gaia source; sentinel -999 excluded by
+    the lower bound).  The CDS Gaia XMatch is *not* part of labelling: it
+    remains available via :func:`gaia_xmatch_candids` for dossiers, or here
+    only if ``gaia_candids``/``do_gaia_xmatch`` are explicitly given.
     """
     out = df.copy()
     n = len(out)
@@ -490,8 +500,8 @@ def label_groups(df: pd.DataFrame, thr: Thresholds = Thresholds(),
     if tracklets is not None and hasattr(tracklets, "label_exposures"):
         frame = train_frame if train_frame is not None else out
         try:
-            # Preregistration: the train rule runs on all C1-passing alerts.
-            raw = tracklets.label_exposures(frame, cuts="c1")
+            # Fink production pool (parent decision; see docstring above).
+            raw = tracklets.label_exposures(frame, cuts="fink_rb")
         except TypeError:
             raw = tracklets.label_exposures(frame)
         is_train = _parse_train_mask(raw, out) if train_frame is None \
@@ -506,18 +516,20 @@ def label_groups(df: pd.DataFrame, thr: Thresholds = Thresholds(),
     satellite_mask = out["satellite_match"].fillna(False).astype(bool) \
         if "satellite_match" in out.columns else pd.Series(False, index=out.index)
     asteroid_mask = (_num(out, "ssdistnr") >= 0) & (_num(out, "ssdistnr") <= thr.asteroid_max_ssdistnr)
-    ps1_star_mask = ((_num(out, "distpsnr1") <= thr.star_max_distpsnr1)
+    ps1_star_mask = ((_num(out, "distpsnr1") >= 0) & (_num(out, "distpsnr1") <= thr.star_max_distpsnr1)
                      & (_num(out, "sgscore1") >= thr.star_min_sgscore1))
+    neargaia = _num(out, "neargaia")
+    gaia_star_mask = (neargaia >= 0) & (neargaia <= thr.star_max_neargaia)
     if do_gaia_xmatch and gaia_candids is None:
-        # Only rows whose group a Gaia match can change need the (slow,
-        # network) crossmatch: not train/satellite/asteroid/PS1-star already.
-        need = ~(is_train | satellite_mask | asteroid_mask | ps1_star_mask)
+        # Optional dossier crossmatch only; only rows whose group it can
+        # change need the (slow, network) XMatch.
+        need = ~(is_train | satellite_mask | asteroid_mask | ps1_star_mask | gaia_star_mask)
         gaia_candids = gaia_xmatch_candids(out.loc[need], thr=thr, batch_size=gaia_batch_size)
     gaia_mask = out["candid"].isin(set(gaia_candids)) if gaia_candids is not None \
         and "candid" in out.columns else pd.Series(False, index=out.index)
     out["gaia_match"] = gaia_mask
 
-    star_mask = gaia_mask | ps1_star_mask
+    star_mask = gaia_mask | ps1_star_mask | gaia_star_mask
     group = np.full(n, "unexplained", dtype=object)
     for mask, name in [(star_mask, "star"), (asteroid_mask, "asteroid"),
                        (satellite_mask, "satellite"), (is_train, "train")]:
@@ -588,7 +600,10 @@ def main() -> None:
             continue
         df = pq.read_table(path).to_pandas()
         irsa = _irsa_for_night(root, night)
-        survivors, flow = apply_cuts(df, irsa=irsa, night=night, neighbour_count=neigh)
+        import json as _json
+        _done = alerts / night / "done.json"
+        truncated = bool(_json.loads(_done.read_text()).get("truncated", False)) if _done.exists() else False
+        survivors, flow = apply_cuts(df, irsa=irsa, night=night, neighbour_count=neigh, truncated=truncated)
         if args.gaia:
             survivors = label_groups(survivors, do_gaia_xmatch=True)
         flows.append(flow)

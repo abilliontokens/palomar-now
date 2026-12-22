@@ -18,8 +18,8 @@ def good_row(candid=1, **over):
                rb=0.9, drb=np.nan,
                nbad=0, mindtoedge=50, fwhm=2.0, elong=1.0,
                distnr=30.0, magnr=19.0, magpsf=18.0,
-               seeing=2.02, infobits=0, maglimit=20.0,
-               ssdistnr=np.nan, distpsnr1=np.nan, sgscore1=np.nan)
+               seeing=2.02, infobits=0, maglimit=20.0, ssnamenr="null",
+               ssdistnr=np.nan, distpsnr1=np.nan, sgscore1=np.nan, neargaia=-999.0)
     row.update(over)
     return row
 
@@ -110,11 +110,12 @@ def test_c4_nbad_and_mindtoedge():
 
 # ---------------------------------------------------------------- C5
 def test_c5_fwhm_window_and_elong():
-    # seeing 2.02 arcsec = 2.0 px; window [1.4, 3.0] px.
-    df = frame([good_row(1, fwhm=2.0), good_row(2, fwhm=1.3),
-                good_row(3, fwhm=3.1), good_row(4, fwhm=1.4),
-                good_row(5, elong=1.6), good_row(6, elong=1.5)])
-    assert surv(df) == {1, 4, 6}
+    # seeing 2.02 arcsec = 2.0 px; frozen window [0.6, 1.6] x seeing_px = [1.2, 3.2] px.
+    df = frame([good_row(1, fwhm=2.0), good_row(2, fwhm=1.19),
+                good_row(3, fwhm=3.21), good_row(4, fwhm=1.2),
+                good_row(5, elong=1.6), good_row(6, elong=1.5),
+                good_row(7, fwhm=3.2)])
+    assert surv(df) == {1, 4, 6, 7}
 
 
 def test_c5_missing_seeing_fails():
@@ -171,12 +172,25 @@ def test_cutflow_per_filter_sums():
 # ---------------------------------------------------------------- labels
 def test_labels_priority_asteroid_star_unexplained():
     df = frame([good_row(1, ssdistnr=5.0, distpsnr1=1.0, sgscore1=0.9),   # asteroid > star
-                good_row(2, ssdistnr=50.0, distpsnr1=1.0, sgscore1=0.9),  # star
+                good_row(2, ssdistnr=50.0, distpsnr1=1.0, sgscore1=0.9),  # star (PS1)
                 good_row(3, distpsnr1=1.0, sgscore1=0.4),                 # unexplained
-                good_row(4, ssdistnr=-1.0)])                              # unexplained
-    out = cuts.label_groups(df, gaia_candids={4})
+                good_row(4, neargaia=1.2),                               # star (Gaia via neargaia)
+                good_row(5, neargaia=-999.0),                            # sentinel: unexplained
+                good_row(6, distpsnr1=-999.0, sgscore1=0.9),             # sentinel: unexplained
+                good_row(7, distpsnr1=1.5, sgscore1=0.5),                # star (boundaries)
+                good_row(8, neargaia=0.0)])                              # star (Gaia bound)
+    out = cuts.label_groups(df)
     g = dict(zip(out.candid, out.group))
-    assert g == {1: "asteroid", 2: "star", 3: "unexplained", 4: "star"}  # Gaia rescues 4
+    assert g == {1: "asteroid", 2: "star", 3: "unexplained", 4: "star",
+                 5: "unexplained", 6: "unexplained", 7: "star", 8: "star"}
+
+
+def test_cutflow_truncated_flag():
+    df = frame([good_row(1)])
+    _, flow = cuts.apply_cuts(df, neighbour_count=pd.Series(0, index=df.candid), truncated=True)
+    assert flow["truncated"].all()
+    _, flow2 = cuts.apply_cuts(df, neighbour_count=pd.Series(0, index=df.candid))
+    assert not flow2["truncated"].any()
 
 
 def test_labels_train_via_tracklets_module(monkeypatch):
