@@ -143,6 +143,48 @@ def test_time_shifted_flash_does_not_match():
     assert int(row.norad_id) == -1 or (row.d_x_deg > 0.1 and row.d_a_deg > 0.1)
 
 
+def test_fine_track_between_nodes_and_offset():
+    matcher = _iss_matcher()
+    times = JD_2024 + np.arange(0.0, 31.0, 1.0) / 86400.0
+    fine = matcher.track_fine(0, times)  # (31,3)
+    # flash exactly at the +7 s sample (between coarse start/mid/end nodes)
+    dx, da, frac, angc = satmatch.polyline_distances(fine[7], fine)
+    assert dx[0] * 3600.0 < 1.0
+    assert da[0] < 1e-9
+    # flash offset perpendicular to the track by 0.1 deg at +7 s
+    u = fine[7]
+    tang = fine[8] - fine[6]
+    tang = tang / np.linalg.norm(tang)
+    tang = tang - (tang @ u) * u
+    tang = tang / np.linalg.norm(tang)
+    en = np.cross(u, tang)
+    en = en / np.linalg.norm(en)
+    off = np.radians(0.1)
+    f = np.cos(off) * u + np.sin(off) * en
+    dx, da, frac, angc = satmatch.polyline_distances(f, fine)
+    assert dx[0] == pytest.approx(0.1, abs=0.01)
+    assert da[0] < 1e-3
+
+
+def test_nan_track_never_scores_zero():
+    # Regression: SGP4-failed (NaN) track points must yield NaN distances,
+    # never dx=0 (the plane-normal fallback previously produced dx=0).
+    a = satmatch.radec_to_unit(0.0, 0.0)[None, :]
+    b = satmatch.radec_to_unit(5.0, 0.0)[None, :]
+    nan_pt = np.full((1, 3), np.nan)
+    track = np.stack([a, nan_pt, b], axis=1)  # mid point NaN -> both segments invalid
+    f = satmatch.radec_to_unit(2.5, 0.0)
+    dx, da, frac, angc = satmatch.segment_distances(f, track)
+    assert np.isnan(dx[0, 0]) and np.isnan(da[0, 0]) and np.isnan(angc[0, 0])
+    # polyline with one good segment and one NaN segment still matches on the good segment
+    track_k = np.vstack([a, b, nan_pt])
+    dx, da, frac, angc = satmatch.polyline_distances(f, track_k)
+    assert dx[0] == pytest.approx(0.0, abs=1e-9)
+    # all-NaN polyline -> NaN, not inf/0
+    dx, da, frac, angc = satmatch.polyline_distances(f, np.full((4, 3), np.nan))
+    assert np.isnan(dx[0]) and np.isnan(da[0])
+
+
 def test_segment_distances_geometry():
     # track along equator from RA 0..10 deg (start/mid/end), flash 0.5 deg north at RA 5
     a = satmatch.radec_to_unit(0.0, 0.0)[None, :]

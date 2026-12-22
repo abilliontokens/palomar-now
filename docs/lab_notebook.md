@@ -51,3 +51,6 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - Throughput is about 2,600 images/s/core on the loaded server, so the full set takes about 1 h on 8 cores.
   - The 7 × 7 grid uses cell centres. An endpoint grid biased R by +2.3% in simulations; the cell-centre grid gives R = 1.002 against uniform positions.
   - Power at tuning scale (18 nights, 137,727 images): a 30% deficit is detected 92% of the time. The night bootstrap under-covers there (90%) because there are too few nights. At full scale: σ_R ≈ 0.0007 at the loose one-off rate. The smallest deficit detectable with 80% power is about 14% with 10⁵ flashes and about 4.4% with 10⁶. The power tests will be rerun once all tuning nights are in.
+- **Truncated UW tarballs.** Several Feb 2020 nights failed 4 times with `ReadError('unexpected end of data')`. For 20200211 the gzip file downloads completely (4,924,934,917 bytes = Content-Length; curl and gzip exit 0), but GNU `tar -t` lists 103,241 members and then stops with "Unexpected EOF in archive". The cut is in the source file, not in our stream. Our streamer recovers exactly the same 103,241 alerts.
+  - Such nights are now written with `"truncated": true` in `done.json`.
+  - **Pending amendment:** truncated nights are excluded from the primary analysis (numerator and denominator) and included as a sensitivity check.

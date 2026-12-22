@@ -46,6 +46,7 @@ __all__ = [
     "C_KM_S",
     "radec_to_unit",
     "segment_distances",
+    "polyline_distances",
     "propagate_tracks",
     "match_exposure",
     "ExposureMatcher",
@@ -155,6 +156,12 @@ def _segment_one(flash_unit, a, b):
     dx = np.where(tiny, ang_closest, dx_plane)
     # for tiny segments dx is distance to the (single) point and da=0 semantics:
     da = np.where(tiny, 0.0, da)
+    # NaN inputs (SGP4 failures) must propagate as NaN, never as dx=0:
+    invalid = ~(np.isfinite(aa).all(axis=-1) & np.isfinite(bb).all(axis=-1) & np.isfinite(f).all(axis=-1))
+    dx = np.where(invalid, np.nan, dx)
+    da = np.where(invalid, np.nan, da)
+    frac = np.where(invalid, np.nan, frac)
+    ang_closest = np.where(invalid, np.nan, ang_closest)
     return dx, da, frac, ang_closest
 
 
@@ -171,11 +178,13 @@ def segment_distances(flash_unit: np.ndarray, track_unit: np.ndarray):
     d2 = _segment_one(flash_unit, track_unit[:, 1], track_unit[:, 2])
     dx1, da1, fr1, ac1 = d1
     dx2, da2, fr2, ac2 = d2
-    use2 = (dx2 + da2) < (dx1 + da1)
+    s1 = np.where(np.isfinite(dx1 + da1), dx1 + da1, np.inf)
+    s2 = np.where(np.isfinite(dx2 + da2), dx2 + da2, np.inf)
+    use2 = s2 < s1
     dx = np.where(use2, dx2, dx1)
     da = np.where(use2, da2, da1)
     frac = np.where(use2, 0.5 + 0.5 * fr2, 0.5 * fr1)
-    ang_closest = np.minimum(ac1, ac2)
+    ang_closest = np.fmin(ac1, ac2)
     return dx, da, frac, ang_closest
 
 
@@ -200,7 +209,7 @@ def propagate_tracks(satrec_array, norad_ids, jd_times, apply_light_time=True) -
     unit = np.empty((n, T, 3))
     rng = np.empty((n, T))
     geo = np.empty((n, T, 3))
-    bad = np.asarray(err) != 0
+    bad_any = (np.asarray(err) != 0).any(axis=1)  # exclude SGP4-failed objects wholesale
     for k, jd in enumerate(jd_times):
         mat, obs_gcrs = _frame_at(float(jd))
         r = r_teme[:, k, :]
@@ -214,9 +223,9 @@ def propagate_tracks(satrec_array, norad_ids, jd_times, apply_light_time=True) -
         vec = gcrs - obs_gcrs[None, :]
         rng[:, k] = np.linalg.norm(vec, axis=1)
         unit[:, k, :] = vec / np.where(rng[:, k, None] > 0, rng[:, k, None], 1.0)
-    unit[bad] = np.nan
-    rng[bad] = np.nan
-    geo[bad] = np.nan
+    unit[bad_any] = np.nan
+    rng[bad_any] = np.nan
+    geo[bad_any] = np.nan
     return _Track(unit=unit, range_km=rng, geo_r_km=geo)
 
 
@@ -294,6 +303,40 @@ def object_track_distances(flash_unit, track_unit_one) -> tuple[np.ndarray, np.n
     return dx[:, 0], da[:, 0]
 
 
+def polyline_distances(flash_unit: np.ndarray, track_unit: np.ndarray):
+    """dx, da, frac, ang_closest per flash vs one object's K-point track polyline.
+
+    track_unit: (K,3) unit vectors at increasing times.  Returns 1-D arrays
+    (F,) choosing per flash the segment minimising dx+da; frac in [0,1] is
+    the position along the polyline (segment-weighted).
+    """
+    fu = np.atleast_2d(np.asarray(flash_unit, dtype=float))
+    track_unit = np.asarray(track_unit, dtype=float)
+    K = len(track_unit)
+    best_dx = np.full(len(fu), np.inf)
+    best_da = np.full(len(fu), np.inf)
+    best_sc = np.full(len(fu), np.inf)
+    best_fr = np.zeros(len(fu))
+    best_ac = np.full(len(fu), np.inf)
+    for i in range(K - 1):
+        dx, da, fr, angc = _segment_one(fu, track_unit[i][None, :], track_unit[i + 1][None, :])
+        dx = dx[:, 0]
+        da = da[:, 0]
+        sc = dx + da
+        m = sc < best_sc
+        best_dx = np.where(m, dx, best_dx)
+        best_da = np.where(m, da, best_da)
+        best_sc = np.where(m, sc, best_sc)
+        best_fr = np.where(m, (i + fr[:, 0]) / max(K - 1, 1), best_fr)
+        best_ac = np.fmin(best_ac, angc[:, 0])
+    bad = ~np.isfinite(best_sc)
+    best_dx = np.where(bad, np.nan, best_dx)
+    best_da = np.where(bad, np.nan, best_da)
+    best_fr = np.where(bad, np.nan, best_fr)
+    best_ac = np.where(bad, np.nan, best_ac)
+    return best_dx, best_da, best_fr, best_ac
+
+
 @dataclass
 class ExposureMatcher:
     """Matcher with a cached SatrecArray for one TLE snapshot (one day)."""
@@ -301,6 +344,7 @@ class ExposureMatcher:
     satrec_array: object
     norad_ids: np.ndarray
     tle_epoch_jd: np.ndarray
+    sats: list = field(default_factory=list, repr=False)
     _track_cache: dict = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -312,6 +356,7 @@ class ExposureMatcher:
             satrec_array=SatrecArray(sats),
             norad_ids=np.asarray(norad_ids),
             tle_epoch_jd=np.asarray(epoch_jd, dtype=float),
+            sats=sats,
         )
 
     @classmethod
@@ -327,3 +372,11 @@ class ExposureMatcher:
     def track_unit(self, j: int, jd_times):
         tr = propagate_tracks(self.satrec_array, self.norad_ids, jd_times)
         return tr.unit[j]
+
+    def track_fine(self, j: int, jd_times):
+        """Topocentric unit vectors (K,3) for object j at jd_times (1-object array)."""
+        from sgp4.api import SatrecArray
+
+        arr = SatrecArray([self.sats[j]])
+        tr = propagate_tracks(arr, self.norad_ids[j : j + 1], np.asarray(jd_times, dtype=float))
+        return tr.unit[0]
