@@ -46,3 +46,8 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - `drb` is absent before 2019-06-05, so the `drb` branch of C3 must be checked on later tuning nights before the freeze.
   - CDS XMatch with Gaia DR3 is too slow for bulk use (one 2-row query took over 10 minutes). Bulk star labelling uses the alert's own `neargaia` and PS1 fields; a Gaia DR3 check is done only for dossier candidates.
   - `tracklets.label_exposures` with the unrestricted pool is O(N³) and too slow for dense 2018 exposures (6,073 rows); the Fink `rb >= 0.55` pool removes that problem.
+- **Expected count and power** (`src/coverage.py`, `src/shadow_stat.py`, `src/power_tests.py`; report `docs/power_tests.md`; 7 tests pass):
+  - Image coverage uses a fast numpy shadow kernel, because astropy per sightline cannot do ~65 M images × 49 grid points. Checked against `shadow_indep` on 20,000 random sightlines: 99.9–100% agreement on the umbra state at all four radii; geocentric angle differences have a median of 0.007° and a maximum of 0.011°. With `shadow_es` this makes three implementations that agree.
+  - Throughput is about 2,600 images/s/core on the loaded server, so the full set takes about 1 h on 8 cores.
+  - The 7 × 7 grid uses cell centres. An endpoint grid biased R by +2.3% in simulations; the cell-centre grid gives R = 1.002 against uniform positions.
+  - Power at tuning scale (18 nights, 137,727 images): a 30% deficit is detected 92% of the time. The night bootstrap under-covers there (90%) because there are too few nights. At full scale: σ_R ≈ 0.0007 at the loose one-off rate. The smallest deficit detectable with 80% power is about 14% with 10⁵ flashes and about 4.4% with 10⁶. The power tests will be rerun once all tuning nights are in.

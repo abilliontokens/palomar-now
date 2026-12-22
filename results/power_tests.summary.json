@@ -1,0 +1,24 @@
+{
+  "region": "umbra_42164",
+  "n_tuning_images": 137727,
+  "n_tuning_nights": 18,
+  "oneoff_rows_tuning": 477065,
+  "global_oneoff_per_image": 3.463845142927676,
+  "area_weighted_region_frac": 0.007747389438576971,
+  "coverage_seconds": 30.188051462173462,
+  "replicate_factor": 490,
+  "full_images_projected": 67486230,
+  "full_expected_flashes": 233761850.00000003,
+  "full_expected_in_region": 1773643.9020216349,
+  "sigma_R_full_null": 0.0007220989715936116,
+  "analytic_d80": 0.002774030742034741,
+  "analytic_power": {
+    "0.0": 0.0013498980316301035,
+    "0.1": 1.0,
+    "0.2": 1.0,
+    "0.3": 1.0,
+    "0.5": 1.0,
+    "1.0": 1.0
+  },
+  "total_seconds": 2032.2924497127533
+}
