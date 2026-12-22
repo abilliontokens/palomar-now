@@ -67,7 +67,8 @@ REGIONS = [
     "placebo_p30_dfs_42164",
     "placebo_m30_dfs_42164",
 ]
-ECL_VARIANT_GROUPS = {"asteroid", "unexplained", "excl_ast_star", "sample_all", "all", "satellite"}
+ECL_VARIANT_GROUPS = {"asteroid", "unexplained", "excl_ast_star", "sample_all", "all", "satellite",
+                      "unexplained_now", "unexplained_old", "asteroid_now_only", "asteroid_now"}
 ECL_VARIANT_REGIONS = {"umbra_42164", "dfs_42164", "placebo_p30_umbra_42164",
                        "placebo_m30_umbra_42164", "placebo_p30_dfs_42164", "placebo_m30_dfs_42164"}
 BASE_STRATA = ss.STRATUM_COLS
@@ -321,38 +322,42 @@ def template_power_rows(images_cov, groups, seed, n_reps: int = 10, n_boot: int 
     return pd.DataFrame(rows)
 
 def per_year_rows(images_cov, groups, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """Unexplained R (eclband strata) per year and leave-one-year-out.
+    """Per-year R (eclband strata, pooled estimator) and leave-one-year-out.
 
-    Images and flashes are both subset by the image's ``year`` stratum
-    value, so each row is a self-contained R on that year subset.
+    Runs for ``unexplained`` (backward-compatible kind names) and, when the
+    current-catalogue labels are present, for ``unexplained_now`` /
+    ``unexplained_old`` / ``asteroid_now_only`` with kind
+    ``<target>_R_by_year`` / ``<target>_R_loyo``.  Images and flashes are
+    both subset by the image's ``year`` stratum value, so each row is a
+    self-contained R on that year subset.  The overall within-night
+    (``eclnight``) estimates are in the main shadow grid.
     """
-    unexpl = groups.get("unexplained")
-    if unexpl is None or len(unexpl) == 0:
+    targets = [t for t in ("unexplained", "unexplained_now", "unexplained_old",
+                           "asteroid_now_only")
+               if groups.get(t) is not None and len(groups[t])]
+    if not targets:
         return pd.DataFrame()
     rows = []
     combo = 0
     years = sorted(images_cov["year"].unique().tolist())
-    for region in ("umbra_42164", "dfs_42164"):
-        for y in years:
-            ic = images_cov[images_cov["year"] == y]
-            fc = unexpl[unexpl["year"] == y]
-            stats = ss.build_sufficient_stats(ic, fc, region, stratum_cols=ECL_STRATA)
-            res = ss.bootstrap_from_stats(stats, n_reps=n_boot, seed=seed + combo); combo += 1
-            rows.append({"kind": "unexplained_R_by_year", "target": "unexplained", "mag_variant": "",
-                         "region": region, "fid": np.nan, "magbin": y, "n_flashes": int(len(fc)),
-                         "D": np.nan, "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"],
-                         "p_two_sided": res["p_two_sided"], "R_target": res["R"], "R_template": np.nan,
-                         "O_target": res["O"], "E_target": res["E"], "O_template_w": np.nan, "E_template_w": np.nan})
-        for y in years:
-            ic = images_cov[images_cov["year"] != y]
-            fc = unexpl[unexpl["year"] != y]
-            stats = ss.build_sufficient_stats(ic, fc, region, stratum_cols=ECL_STRATA)
-            res = ss.bootstrap_from_stats(stats, n_reps=n_boot, seed=seed + combo); combo += 1
-            rows.append({"kind": "unexplained_R_loyo", "target": "unexplained", "mag_variant": "",
-                         "region": region, "fid": np.nan, "magbin": y, "n_flashes": int(len(fc)),
-                         "D": np.nan, "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"],
-                         "p_two_sided": res["p_two_sided"], "R_target": res["R"], "R_template": np.nan,
-                         "O_target": res["O"], "E_target": res["E"], "O_template_w": np.nan, "E_template_w": np.nan})
+    for target in targets:
+        frame = groups[target]
+        for region in ("umbra_42164", "dfs_42164"):
+            for kind in ("by_year", "loyo"):
+                for y in years:
+                    if kind == "by_year":
+                        ic = images_cov[images_cov["year"] == y]
+                        fc = frame[frame["year"] == y]
+                    else:
+                        ic = images_cov[images_cov["year"] != y]
+                        fc = frame[frame["year"] != y]
+                    stats = ss.build_sufficient_stats(ic, fc, region, stratum_cols=ECL_STRATA)
+                    res = ss.bootstrap_from_stats(stats, n_reps=n_boot, seed=seed + combo); combo += 1
+                    rows.append({"kind": f"{target}_R_{kind}", "target": target, "mag_variant": "",
+                                 "region": region, "fid": np.nan, "magbin": y, "n_flashes": int(len(fc)),
+                                 "D": np.nan, "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"],
+                                 "p_two_sided": res["p_two_sided"], "R_target": res["R"], "R_template": np.nan,
+                                 "O_target": res["O"], "E_target": res["E"], "O_template_w": np.nan, "E_template_w": np.nan})
     return pd.DataFrame(rows)
 
 
@@ -371,6 +376,9 @@ def main(argv=None) -> int:
     ap.add_argument("--satlabel-dir", default=None,
                     help="dir of per-night satellite label parquet files (run_satlabel.py); "
                          "default <root>/results/satlabels if it exists")
+    ap.add_argument("--astlabel-dir", default=None,
+                    help="dir of per-night asteroid_now label parquet files (run_astlabel.py); "
+                         "default <root>/results/astlabels if it exists")
     ap.add_argument("--template-boot", type=int, default=2000)
     ap.add_argument("--template-power", action="store_true",
                     help="also run the planted-deficit / glint-injection power sims for D")
@@ -410,10 +418,15 @@ def main(argv=None) -> int:
     if args.satlabel_dir is None and (root / "results" / "satlabels").is_dir():
         args.satlabel_dir = str(root / "results" / "satlabels")
         print(f"satlabels: using default dir {args.satlabel_dir}", flush=True)
+    if args.astlabel_dir is None and (root / "results" / "astlabels").is_dir():
+        args.astlabel_dir = str(root / "results" / "astlabels")
+        print(f"astlabels: using default dir {args.astlabel_dir}", flush=True)
+
 
     import pyarrow.parquet as pq
 
     satinfo = {"nights_with_labels": 0, "matched_raw": 0}
+    astinfo = {"nights_with_labels": 0, "matched_raw": 0}
     surv_parts, sample_parts, flows = [], [], []
     for n in primary:
         d = alerts / n
@@ -431,9 +444,16 @@ def main(argv=None) -> int:
                 survivors["sat_class"] = survivors["candid"].map(cmap).fillna("none")
                 satinfo["nights_with_labels"] += 1
                 satinfo["matched_raw"] += int(lab["satellite_match"].sum()) if "satellite_match" in lab.columns else 0
+            astlabel_path = (Path(args.astlabel_dir) / f"{n}.parquet") if args.astlabel_dir else None
+            if astlabel_path is not None and astlabel_path.exists():
+                alab = pq.read_table(astlabel_path).to_pandas()
+                amap = dict(zip(alab["candid"], alab["asteroid_now"]))
+                survivors["asteroid_now"] = survivors["candid"].map(amap).fillna(False).astype(bool)
+                astinfo["nights_with_labels"] += 1
+                astinfo["matched_raw"] += int(alab["asteroid_now"].sum()) if "asteroid_now" in alab.columns else 0
             train_frame = df.assign(_c1=cuts._c1_mask(df)).loc[lambda x: x["_c1"]].drop(columns=["_c1"])
             survivors = cuts.label_groups(survivors, train_frame=train_frame)
-            keep = [c for c in ("pid", "candid", "ra", "dec", "jd", "fid", "group", "ssdistnr", "magpsf", "sat_class") if c in survivors.columns]
+            keep = [c for c in ("pid", "candid", "ra", "dec", "jd", "fid", "group", "ssdistnr", "magpsf", "sat_class", "asteroid_now", "asteroid_alert", "is_train", "satellite_match", "distpsnr1", "sgscore1", "neargaia") if c in survivors.columns]
             surv_parts.append(survivors[keep])
         if (d / "sample.parquet").exists():
             s = pq.read_table(d / "sample.parquet", columns=["pid", "ra", "dec", "fid", "magpsf"]).to_pandas()
@@ -463,6 +483,31 @@ def main(argv=None) -> int:
                 sub = survivors_prep[(survivors_prep["group"] == "satellite") & (survivors_prep["sat_class"] == cls)]
                 if len(sub):
                     groups[f"sat_{cls}"] = sub
+    # Current-catalogue asteroid groups (present when astlabels were merged).
+    # unexplained_old uses the alert-time ssdistnr label only;
+    # unexplained_now additionally removes asteroid_now objects, i.e.
+    # not(asteroid_now or asteroid_alert or star or train or satellite).
+    # star here is the label_rules star mask (PS1 sgscore or neargaia),
+    # recomputed from the kept columns; group=='unexplained' after the new
+    # labelling equals unexplained_now.
+    if "asteroid_now" in survivors_prep.columns:
+        def _col(name):
+            return survivors_prep[name] if name in survivors_prep.columns else pd.Series(False, index=survivors_prep.index)
+        _ast_now = survivors_prep["asteroid_now"].fillna(False).astype(bool)
+        _ast_alert = _col("asteroid_alert").fillna(False).astype(bool) if "asteroid_alert" in survivors_prep.columns else \
+            ((pd.to_numeric(survivors_prep.get("ssdistnr"), errors="coerce") >= 0) &
+             (pd.to_numeric(survivors_prep.get("ssdistnr"), errors="coerce") <= 10))
+        _star = ((pd.to_numeric(survivors_prep.get("distpsnr1"), errors="coerce") >= 0) &
+                 (pd.to_numeric(survivors_prep.get("distpsnr1"), errors="coerce") <= 1.5) &
+                 (pd.to_numeric(survivors_prep.get("sgscore1"), errors="coerce") >= 0.5)) | \
+                ((pd.to_numeric(survivors_prep.get("neargaia"), errors="coerce") >= 0) &
+                 (pd.to_numeric(survivors_prep.get("neargaia"), errors="coerce") <= 1.5))
+        _train = _col("is_train").fillna(False).astype(bool) if "is_train" in survivors_prep.columns else (survivors_prep["group"] == "train")
+        _sat = _col("satellite_match").fillna(False).astype(bool) if "satellite_match" in survivors_prep.columns else (survivors_prep["group"] == "satellite")
+        groups["asteroid_now"] = survivors_prep[_ast_now & ~_train & ~_sat]
+        groups["asteroid_now_only"] = survivors_prep[_ast_now & ~_ast_alert & ~_train & ~_sat]
+        groups["unexplained_old"] = survivors_prep[~_ast_alert & ~_star & ~_train & ~_sat]
+        groups["unexplained_now"] = survivors_prep[~_ast_now & ~_ast_alert & ~_star & ~_train & ~_sat]
 
     rows = []
     combo = 0
@@ -549,6 +594,7 @@ def main(argv=None) -> int:
         "group_counts_used": group_counts,
         "satlabels": {**satinfo, "satlabel_dir": args.satlabel_dir,
                       "satellite_fraction_of_survivors": float(len(groups.get("satellite", [])) / max(1, len(survivors_prep)))},
+        "astlabels": {**astinfo, "astlabel_dir": args.astlabel_dir},
         "template": template_info,
         "group_counts_survivors_raw": (survivors["group"].value_counts().to_dict()
                                         if "group" in survivors.columns else {}),

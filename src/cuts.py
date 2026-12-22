@@ -515,7 +515,16 @@ def label_groups(df: pd.DataFrame, thr: Thresholds = Thresholds(),
 
     satellite_mask = out["satellite_match"].fillna(False).astype(bool) \
         if "satellite_match" in out.columns else pd.Series(False, index=out.index)
-    asteroid_mask = (_num(out, "ssdistnr") >= 0) & (_num(out, "ssdistnr") <= thr.asteroid_max_ssdistnr)
+    asteroid_alert_mask = (_num(out, "ssdistnr") >= 0) & (_num(out, "ssdistnr") <= thr.asteroid_max_ssdistnr)
+    out["asteroid_alert"] = asteroid_alert_mask
+    # Uniform current-catalogue label (run_astlabel.py), when present: a
+    # bool ``asteroid_now`` column (nearest known object within the same
+    # 10" radius at mid-exposure, today's MPC catalogue).  The alert-time
+    # ssdistnr label stays available as ``asteroid_alert`` for comparison.
+    asteroid_now_mask = out["asteroid_now"].fillna(False).astype(bool) \
+        if "asteroid_now" in out.columns else pd.Series(False, index=out.index)
+    out["asteroid_now"] = asteroid_now_mask
+    asteroid_mask = asteroid_alert_mask | asteroid_now_mask
     ps1_star_mask = ((_num(out, "distpsnr1") >= 0) & (_num(out, "distpsnr1") <= thr.star_max_distpsnr1)
                      & (_num(out, "sgscore1") >= thr.star_min_sgscore1))
     neargaia = _num(out, "neargaia")
