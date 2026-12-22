@@ -730,6 +730,267 @@ def f_alert_from_sample(dets, matched: np.ndarray, group_cols: list[str], *,
         rows.append(row)
     return pd.DataFrame(rows)
 
+# ---------------------------------------------------------------------------
+# Known asteroids as natural injections (SkyBoT x alert stream recall)
+# ---------------------------------------------------------------------------
+
+SKYBOT_URL = "https://ssp.imcce.fr/webservices/skybot/api/conesearch.php"
+_skybot_limiter = _RateLimiter(1.05)  # <= 1 request/s
+# Mean asteroid colours (stated assumption): (g-r) = 0.65 (mean main-belt
+# colour, Ivezic et al.) with (V-r) = +0.35, hence (V-g) = -0.30.  So
+# m_g = V + 0.30 and m_r = V - 0.35.  Object-to-object scatter ~0.2 mag is a
+# systematic on the converted magnitudes (docs/detection_rate.md).
+V_MINUS_BAND = {1: -0.30, 2: 0.35}  # fid 1 = ZTF g, fid 2 = ZTF r
+
+
+def _sexagesimal_to_deg(s: str, *, hours: bool = False) -> float:
+    parts = str(s).strip().split()
+    sign = -1.0 if parts and parts[0].startswith("-") else 1.0
+    vals = [abs(float(p)) for p in parts]
+    while len(vals) < 3:
+        vals.append(0.0)
+    deg = vals[0] + vals[1] / 60.0 + vals[2] / 3600.0
+    return sign * deg * (15.0 if hours else 1.0)
+
+
+def parse_skybot_text(text: str):
+    """Parse SkyBoT ``mime=text, output=basic`` pipe output into a DataFrame."""
+    import pandas as pd
+    rows = []
+    for line in str(text).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        f = [x.strip() for x in line.split("|")]
+        if len(f) < 11:
+            continue
+        try:
+            ra = _sexagesimal_to_deg(f[2], hours=True) % 360.0
+            dec = _sexagesimal_to_deg(f[3])
+            vmag = float(f[5]) if f[5] not in ("", "-") else np.nan
+            err = float(f[6]) if f[6] not in ("", "-") else np.nan
+            dra = float(f[8]) if f[8] not in ("", "-") else np.nan
+            ddec = float(f[9]) if f[9] not in ("", "-") else np.nan
+        except ValueError:
+            continue
+        rows.append(dict(num=f[0], name=f[1], ra_deg=ra, dec_deg=dec,
+                         skybot_class=f[4], vmag=vmag, err_arcsec=err,
+                         rate_ra_as_h=dra, rate_dec_as_h=ddec,
+                         rate_as_h=float(np.hypot(dra, ddec)) if np.isfinite(dra) and np.isfinite(ddec) else np.nan,
+                         dist_au=float(f[10]) if f[10] not in ("", "-") else np.nan))
+    return pd.DataFrame(rows)
+
+
+def skybot_conesearch(ra_deg: float, dec_deg: float, radius_arcsec: float,
+                      jd_mid: float, *, observer: str = "I41",
+                      session=None, max_tries: int = 6) -> str:
+    """One SkyBoT cone search (asteroids only, basic output, text mime).
+
+    Paced to <= 1 request/s.  Returns the raw text (empty on no objects).
+    """
+    if session is None:
+        import requests
+        session = requests.Session()
+    params = {
+        "-ep": repr(float(jd_mid)), "-ra": repr(float(ra_deg) % 360.0),
+        "-dec": repr(float(dec_deg)), "-rs": repr(float(radius_arcsec)),
+        "-mime": "text", "-output": "basic", "-observer": observer,
+        "-filter": "0", "-objFilter": "100", "-from": "palomar-now",
+    }
+    last = None
+    for attempt in range(max_tries):
+        _skybot_limiter.wait()
+        try:
+            r = session.get(SKYBOT_URL, params=params,
+                            headers={"User-Agent": USER_AGENT}, timeout=180)
+            if r.status_code == 204:
+                return ""
+            r.raise_for_status()
+            if "# Flag: 1" not in r.text and "Flag:" in r.text[:200]:
+                raise RuntimeError(f"SkyBoT error response: {r.text[:200]!r}")
+            return r.text
+        except Exception as exc:
+            last = exc
+            time.sleep(min(5.0 * 2 ** attempt, 60.0))
+    raise RuntimeError(f"SkyBoT query failed after {max_tries} tries: {last}")
+
+
+def _unit_vec(ra_deg, dec_deg):
+    ra, dec = np.radians(np.asarray(ra_deg, dtype=float)), np.radians(np.asarray(dec_deg, dtype=float))
+    return np.stack([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)], axis=-1)
+
+
+def quadrant_centre_radius(corners_ra, corners_dec):
+    """(centre RA/Dec deg, radius arcsec covering the quadrant + 5%)."""
+    u = _unit_vec(corners_ra, corners_dec)
+    c = u.mean(axis=0); c = c / np.linalg.norm(c)
+    ra = float(np.degrees(np.arctan2(c[1], c[0])) % 360.0)
+    dec = float(np.degrees(np.arcsin(np.clip(c[2], -1, 1))))
+    rmax = float(np.degrees(np.arccos(np.clip(u @ c, -1, 1)).max()))
+    return ra, dec, (rmax * 1.05 + 0.02) * 3600.0
+
+
+def edge_distance_arcsec(ra_deg, dec_deg, corners_ra, corners_dec):
+    """Signed angular distance (arcsec) to the nearest quadrant edge.
+
+    Positive inside.  Corner order must loop around the quadrant
+    (IRSA ra1..dec4 order 1-2-3-4 does).  Sign is referenced to the
+    quadrant centre, so this is a convex-spherical-quadrilateral test.
+    """
+    u = _unit_vec(corners_ra, corners_dec)  # (4,3)
+    centre = u.mean(axis=0); centre /= np.linalg.norm(centre)
+    p = _unit_vec(np.atleast_1d(ra_deg), np.atleast_1d(dec_deg))  # (N,3)
+    dists = []
+    for i in range(4):
+        a, b = u[i], u[(i + 1) % 4]
+        n = np.cross(a, b); n = n / np.linalg.norm(n)
+        s_centre = np.sign(n @ centre) or 1.0
+        dists.append(np.degrees(np.arcsin(np.clip(s_centre * (p @ n), -1, 1))) * 3600.0)
+    return np.min(np.stack(dists, axis=1), axis=1)
+
+
+def v_to_ztf_band(vmag: np.ndarray, fid: int) -> np.ndarray:
+    """V -> ZTF band magnitude with the stated mean colours (module consts)."""
+    if int(fid) not in V_MINUS_BAND:
+        raise ValueError(f"no V-to-band colour for fid {fid}")
+    return np.asarray(vmag, dtype=float) - V_MINUS_BAND[int(fid)]
+
+
+def alerts_for_asteroids(root: Path, night: str, pids: set):
+    """Oneoff-table alerts (any ndethist) for pids on one tuning night."""
+    import pyarrow.parquet as pq
+    path = root / "data" / "alerts" / str(night) / "oneoff.parquet"
+    cols = ["pid", "ra", "dec", "magpsf", "ndethist", "isdiffpos",
+            "ssnamenr", "ssdistnr", "nbad", "xpos", "ypos"]
+    t = pq.read_table(path, columns=cols).to_pandas()
+    t = t[t["pid"].isin(pids)]
+    t["isdiffpos_ok"] = t["isdiffpos"].astype(str).str.lower().isin(
+        {"t", "1", "1.0", "true"})
+    return t
+
+
+def match_asteroids(objects, alerts, *, radius_arcsec: float = 3.0):
+    """Match predicted objects to positive alerts of the same pid.
+
+    A match is a positive (isdiffpos) alert within ``radius_arcsec`` of the
+    predicted position, or an alert whose ``ssnamenr`` equals the object
+    name (normalised: whitespace removed, upper-cased) — the name path
+    rescues fast movers whose trail centroid sits >3″ from the
+    mid-exposure prediction.  Returns a copy of ``objects`` with match
+    columns added.
+    """
+    out = objects.copy()
+    out["matched"] = False
+    out["alert_sep_arcsec"] = np.nan
+    out["alert_magpsf"] = np.nan
+    out["alert_ndethist"] = np.nan
+    out["alert_name_match"] = False
+    out["alert_nbad"] = np.nan
+    if len(out) == 0 or len(alerts) == 0:
+        return out
+    pos = alerts[alerts["isdiffpos_ok"]].copy()
+    if len(pos) == 0:
+        return out
+    pos["_ssname_norm"] = pos["ssnamenr"].astype(str).str.replace(r"\s+", "", regex=True).str.upper()
+    obj_u = _unit_vec(out["ra_deg"].to_numpy(), out["dec_deg"].to_numpy())
+    for pid, g in pos.groupby("pid"):
+        idx = np.flatnonzero(out["pid"].to_numpy() == pid)
+        if len(idx) == 0:
+            continue
+        au = _unit_vec(g["ra"].to_numpy(float), g["dec"].to_numpy(float))
+        cossep = np.clip(obj_u[idx] @ au.T, -1, 1)
+        j = np.argmax(cossep, axis=1)
+        sep = np.degrees(np.arccos(cossep[np.arange(len(idx)), j])) * 3600.0
+        name_norm = out["name"].astype(str).str.replace(r"\s+", "", regex=True).str.upper().to_numpy()
+        g_names = g["_ssname_norm"].to_numpy()
+        # name match: any alert of this pid carrying the object designation
+        name_hit = np.array([n in set(g_names) for n in name_norm[idx]])
+        hit = (sep <= radius_arcsec) | name_hit
+        rows = out.index[idx[hit]]
+        out.loc[rows, "matched"] = True
+        out.loc[rows, "alert_sep_arcsec"] = sep[hit]
+        out.loc[rows, "alert_magpsf"] = g["magpsf"].to_numpy(float)[j[hit]]
+        out.loc[rows, "alert_ndethist"] = g["ndethist"].to_numpy(float)[j[hit]]
+        out.loc[rows, "alert_nbad"] = g["nbad"].to_numpy(float)[j[hit]]
+        # for name-only hits the positional nearest may be a different alert;
+        # flag those rows so analyses can separate the two match paths
+        name_only = rows[name_hit[hit] & (sep[hit] > radius_arcsec)]
+        out.loc[name_only, "alert_name_match"] = True
+    return out
+
+
+def run_asteroids(root: Path, sample, out_path: Path, *, session=None,
+                  edge_margin_arcsec: float = 30.0, verbose: bool = True):
+    """SkyBoT-query every sample image; match objects to oneoff alerts.
+
+    Resumable: pids already present in ``out_path`` are skipped.  Returns
+    the full objects DataFrame (all returned objects inside the footprint
+    margin, before magnitude/error cuts — cuts are analysis choices made
+    on the stored columns).
+    """
+    import pandas as pd
+    out_path = Path(out_path); out_path.parent.mkdir(parents=True, exist_ok=True)
+    done = set()
+    existing = []
+    if out_path.exists() and out_path.stat().st_size > 0:
+        prev = pd.read_csv(out_path)
+        done = set(prev["pid"].unique()); existing.append(prev)
+    frames = []
+    sample = sample.copy()
+    for night, gnight in sample.groupby(sample["night"].astype(str)):
+        alerts = alerts_for_asteroids(root, night, set(gnight["pid"].astype(np.int64)))
+        for _, row in gnight.iterrows():
+            pid = int(row["pid"])
+            if pid in done:
+                continue
+            corners_ra = [row[f"ra{i}"] for i in range(1, 5)]
+            corners_dec = [row[f"dec{i}"] for i in range(1, 5)]
+            cra, cdec, sr_as = quadrant_centre_radius(corners_ra, corners_dec)
+            jd_mid = float(row["obsjd"]) + float(row["exptime"]) / 2.0 / 86400.0
+            try:
+                text = skybot_conesearch(cra, cdec, sr_as, jd_mid, session=session)
+            except Exception as exc:
+                if verbose: print(f"pid {pid} SkyBoT FAILED: {exc}", flush=True)
+                continue
+            objs = parse_skybot_text(text)
+            if len(objs):
+                ed = edge_distance_arcsec(objs["ra_deg"].to_numpy(),
+                                          objs["dec_deg"].to_numpy(),
+                                          corners_ra, corners_dec)
+                objs = objs[ed >= edge_margin_arcsec].copy()
+                objs["edge_dist_arcsec"] = ed[ed >= edge_margin_arcsec]
+            if len(objs) == 0:
+                frames.append(pd.DataFrame(columns=["pid"]))
+                continue
+            objs["pid"] = pid
+            objs["night"] = str(row["night"])
+            objs["fid"] = int(row["fid"])
+            objs["jd_mid"] = jd_mid
+            objs["maglimit"] = float(row["maglimit"])
+            objs["shadow_class"] = row["shadow_class"]
+            objs["frac_umbra_42164"] = float(row.get("frac_umbra_42164", np.nan))
+            objs["frac_dfs_42164"] = float(row.get("frac_dfs_42164", np.nan))
+            objs["seeing"] = float(row.get("seeing", np.nan))
+            objs["band_mag"] = v_to_ztf_band(objs["vmag"].to_numpy(float), int(row["fid"]))
+            objs["dmag"] = objs["band_mag"] - objs["maglimit"]
+            palerts = alerts[alerts["pid"] == pid]
+            objs = match_asteroids(objs, palerts)
+            frames.append(objs)
+            if verbose:
+                print(f"pid {pid}: {len(objs)} objs in footprint, "
+                      f"{int(objs['matched'].sum())} matched", flush=True)
+        # flush per night so a crash loses at most one night
+        if frames:
+            chunk = pd.concat([f for f in frames if len(f)], ignore_index=True) \
+                if any(len(f) for f in frames) else pd.DataFrame()
+            frames = []
+            if len(chunk):
+                chunk.to_csv(out_path, mode="a", header=not out_path.exists(), index=False)
+                existing.append(chunk)
+    if existing:
+        return pd.concat(existing, ignore_index=True)
+    return pd.DataFrame()
+
 
 def main(argv=None) -> int:
     import argparse
@@ -742,6 +1003,10 @@ def main(argv=None) -> int:
     ap.add_argument("--outdir", type=Path, default=None)
     ap.add_argument("--detdir", type=Path, default=None,
                     help="detections CSV directory (default: <root>/data/inject, gitignored)")
+    ap.add_argument("--asteroids", action="store_true",
+                    help="SkyBoT known-asteroid recall run instead of injection run")
+    ap.add_argument("--asteroids-out", type=Path, default=None,
+                    help="objects CSV (default: <outdir>/detection_rate_asteroids.csv)")
     args = ap.parse_args(argv)
     outdir = args.outdir or (args.root / "results")
     detdir = args.detdir or (args.root / "data" / "inject")
@@ -755,6 +1020,12 @@ def main(argv=None) -> int:
         frame.to_csv(outdir / "detection_rate_frame.csv", index=False)
         sample = stratified_sample(frame, target=args.target)
         sample.to_csv(manifest, index=False)
+    if args.asteroids:
+        out = run_asteroids(args.root, sample,
+                            args.asteroids_out or (outdir / "detection_rate_asteroids.csv"))
+        n_matched = int(out["matched"].sum()) if len(out) else 0
+        print(f"asteroid objects: {len(out)} rows, {n_matched} matched", flush=True)
+        return 0
     print(f"sample: {len(sample)} images; shadow classes:\n"
           f"{sample['shadow_class'].value_counts().to_string()}", flush=True)
     print(f"filters:\n{sample['fid'].value_counts().to_string()}", flush=True)

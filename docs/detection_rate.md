@@ -164,6 +164,66 @@ Full per-bin tables: `results/detection_rate_sample_falert.csv`. The
 detections table itself now lives in `data/inject/` (gitignored, 132 MB);
 `src/inject.py --detdir` defaults there.
 
+### Known asteroids as natural injections (SkyBoT)
+
+The two routes above measure our detector and a contaminated denominator;
+known asteroids measure the alert stream directly (the standard
+survey-completeness method). For each of the 320 tuning images we queried
+the IMCCE SkyBoT cone search (`conesearch.php`, epoch = mid-exposure,
+observer `I41`, asteroids only, paced ≤1 request/s; no `src/inject.py
+--asteroids` run is needed to reproduce it — resumable per night), converted
+predicted V to the ZTF band with stated mean colours (`m_g = V + 0.30`,
+`m_r = V − 0.35`, from mean main-belt `g−r = 0.65` and `V−r = +0.35`;
+object-to-object scatter ~0.2 mag), kept objects inside the quadrant
+footprint at ≥30″ from every edge, and matched to positive (isdiffpos)
+alerts of the same pid in `oneoff.parquet` within 3″ (or an `ssnamenr`
+designation match). 14,407 objects in 273 images; primary sample restricts
+to ephemeris error ≤3″ (12,090 objects, 270 images).
+
+Checks: matched alerts are 91.7% `ndethist == 1` and 8.3% `ndethist == 2`
+(none higher), confirming asteroid alerts sit in the kept oneoff table;
+only 2/1,634 matches are name-only (positional matching carries the
+result); median `alert_magpsf − band_mag = +0.06` (IQR −0.09…+0.21),
+validating the colour conversion at the ~0.1 mag level; all matched alerts
+have `nbad == 0`.
+
+`recall_alert(m)` (primary sample, by `m − maglimit`, 1-mag bins):
+
+| dmag bin | −3 | −2 | −1 | 0 | +1 |
+|---|---|---|---|---|---|
+| recall | 0.924 (n=330) | 0.854 (n=747) | 0.310 (n=1,685) | 0.006 (n=3,039) | 0.000 (n=3,042) |
+
+For `dmag ≤ −2` the pooled recall is 0.917 (n=493): fid 1 (g) 0.901
+(n=191), fid 2 (r) 0.927 (n=302) — a plateau just below 1, plausibly
+masked/contaminated pixels, reference-image sources, and V-mag scatter
+(per-pixel masks were not re-downloaded; images are `infobits == 0` and a
+30″ edge margin is applied). 50% completeness is at `m − maglimit ≈ −1.35`
+in both filters (fid 1: −1.33, fid 2: −1.36); there is no clean 90%
+crossing because the bright-end plateau itself sits at 0.85–0.95 rather
+than above 0.9 everywhere. The alert stream therefore turns on sharply
+about 1–1.5 mag brighter than the IRSA `maglimit`, and is essentially
+complete nowhere near `maglimit` — contrasted with our own detector's 50%
+point at `maglimit + 0.23`, IPAC's effective depth for these moving-object
+alerts is ~1.6 mag shallower than `maglimit` (consistent with its
+extraction/flagging being stricter than a bare S/N ≥ 5 matched filter, and
+with `maglimit` being a science-image depth rather than a difference-image
+alert threshold). Full tables: `results/detection_rate_asteroids.csv`
+(per-object) and `results/detection_rate_asteroid_summary.csv` (binned,
+Wilson intervals).
+
+Shadow: at matched `m − maglimit` the in-shadow (DFS+partial) and
+out-of-shadow 50% crossings are identical (−1.35 vs −1.36) and matched-depth
+differences are within 1σ everywhere (largest: dmag −1.5 bin, +0.005±0.045;
+dmag<0 bins pooled: in 0.927 (n=409) vs out 0.869 (n=84) at dmag ≤ −2). No
+in-shadow deficit in alert recall for known asteroids.
+
+Fast movers: the sample is main-belt dominated (median rate 35″/h); only
+3 objects have rate ≥200″/h (a ≥1.7″ trail in 30 s), all faint
+(`dmag ≥ −0.5`), none matched — trailing losses are not probed by this
+sample. Within the probed range (rate ≤100″/h, `dmag < 0`), recall is flat
+across rate bins (0.50–0.56), so trailing at ≤100″/h does not measurably
+reduce alert recall.
+
 ## Shadow comparison
 
 Conditioning on depth (`mag − maglimit` bins), `recall_ours` is the same
@@ -189,6 +249,9 @@ detection efficiency, since `recall_ours` shows no shadow dependence.
 
 Conclusion for Phase 7: detection efficiency does not depend on being
 inside Earth's shadow beyond what image depth (`maglimit`) explains.
+The known-asteroid measurement agrees: identical 50% crossings in- and
+out-of-shadow (−1.35 vs −1.36 in `m − maglimit`), differences within 1σ at
+matched depth.
 
 ## Limitations
 
@@ -207,3 +270,9 @@ inside Earth's shadow beyond what image depth (`maglimit`) explains.
 - The PSF stamp is a single stamp for the whole quadrant; spatial PSF
   variation across the 3k×3k quadrant is ignored (as it is by construction
   of the injected flashes, but real flashes follow the local PSF).
+- Asteroid recall: per-pixel masks were not re-downloaded (30″ edge margin
+  and `infobits == 0` images only), so the ~0.92 bright-end plateau may
+  partly be masked pixels, reference-image sources, and V-magnitude scatter
+  around the mean colours rather than pipeline losses. The sample contains
+  essentially no fast movers (3 objects ≥200″/h), so trailing losses for
+  fast objects are unprobed.

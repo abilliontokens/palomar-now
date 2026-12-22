@@ -99,3 +99,49 @@ def test_sample_f_alert_estimator():
     dets2 = dets.copy(); dets2.loc[0, "pid"] = 2
     assert not inject.match_sample_alerts(dets2, alerts).all()
     assert inject.match_sample_alerts(dets2, alerts).sum() == 9
+
+
+def test_skybot_parse_and_footprint():
+    text = ("# Flag: 1\n# Ticket: 1\n"
+            "# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua)\n"
+            " 196305 | 2003 FN15 | 01 29 19.4805 | +09 22 40.124 | MB>Inner | 20.3 | 0.244 | 257.584 | -37.3006 | -12.140 | 1.649 | 2.640\n")
+    df = inject.parse_skybot_text(text)
+    assert len(df) == 1 and df.iloc[0]["name"] == "2003 FN15"
+    assert abs(df.iloc[0]["ra_deg"] - (1 + 29/60 + 19.4805/3600) * 15) < 1e-6
+    assert abs(df.iloc[0]["dec_deg"] - (9 + 22/60 + 40.124/3600)) < 1e-6
+    assert abs(df.iloc[0]["rate_as_h"] - np.hypot(37.3006, 12.140)) < 1e-6
+    # square quadrant 1 deg on a side centred at (100, 20)
+    cra = [100 - 0.5, 100 - 0.5, 100 + 0.5, 100 + 0.5]
+    cdec = [20 + 0.5, 20 - 0.5, 20 - 0.5, 20 + 0.5]
+    cra_c, cdec_c, sr = inject.quadrant_centre_radius(cra, cdec)
+    assert abs(cra_c - 100) < 0.01 and abs(cdec_c - 20) < 0.01 and 2400 < sr < 2800
+    inside = inject.edge_distance_arcsec([100.0, 100.6, 100.0], [20.0, 20.0, 20.49],
+                                         cra, cdec)
+    assert inside[0] > 1500 and inside[1] < 0 and 0 < inside[2] < 60
+
+
+def test_asteroid_colour_and_match():
+    import pandas as pd
+    assert inject.v_to_ztf_band(np.array([20.0]), 1)[0] == 20.30  # m_g = V + 0.30
+    assert inject.v_to_ztf_band(np.array([20.0]), 2)[0] == 19.65  # m_r = V - 0.35
+    objs = pd.DataFrame({
+        "pid": [7, 7, 7],
+        "name": ["2003 FN15", "2099 XX1", "2099 YY2"],
+        "ra_deg": [100.0, 100.0005, 100.02],
+        "dec_deg": [20.0, 20.0, 20.0],
+    })
+    alerts = pd.DataFrame({
+        "pid": [7, 7],
+        "ra": [100.0, 100.05],
+        "dec": [20.0, 20.0],
+        "magpsf": [19.9, 20.1],
+        "ndethist": [1, 2],
+        "isdiffpos_ok": [True, True],
+        "ssnamenr": ["2003 FN15", "2099 YY2"],
+        "ssdistnr": [0.5, 0.5],
+        "nbad": [0, 0],
+        "xpos": [1, 2], "ypos": [1, 2],
+    })
+    out = inject.match_asteroids(objs, alerts)
+    assert out["matched"].tolist() == [True, True, True]  # positional, positional, name-only
+    assert out.iloc[2]["alert_name_match"]
