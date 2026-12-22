@@ -1,0 +1,321 @@
+"""Main shadow statistic (preregistration.md section 7) and sensitivity variants.
+
+For a group of flashes and a shadow region::
+
+    O = flashes inside the region (own sightline and mid-exposure time)
+    E = sum_s rho_s * A_s^region
+    R = O / E
+
+with strata ``s`` = filter x 0.5-mag ``maglimit`` bin x Galactic-latitude
+band (|b| < 15, 15-30, > 30 deg of the image centre) x year. ``rho_s`` is
+the group's flashes per unit image area in stratum ``s`` over all images
+in the stratum; ``A_s^region`` is the summed image area inside the region
+(``coverage.compute_coverage`` fractions x spherical quadrant areas).
+A flash inherits its stratum and night from its image (``pid`` join), so
+numerator and denominator strata always agree.
+
+Uncertainty: night bootstrap -- nights resampled with replacement
+(10,000 reps by default), ``O`` and ``E`` recomputed per rep from
+per-night sufficient statistics (per night x stratum: flash counts
+in/out and area in/out). Percentile 95% CI; two-sided bootstrap p-value
+for R = 1, ``p = 2 * min(P(R_b < 1), P(R_b > 1))`` (capped at 1).
+Significant at ``p < 0.0027`` per the preregistration.
+
+Sensitivity variants (no claims attached, preregistration section 7):
+area-only (single stratum), depth-weighted (image areas weighted by
+``10^(0.6 * maglimit)`` within strata), and hemispheric (expected count
+= total flashes x mean over exposures of the fraction of the visible
+hemisphere inside the region, the 1950s-style expectation).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+import coverage as cov
+
+__all__ = [
+    "attach_flash_strata",
+    "bootstrap_from_stats",
+    "build_sufficient_stats",
+    "flash_membership",
+    "hemispheric_fractions",
+    "hemispheric_ratio",
+    "point_R",
+    "ratio_estimate",
+]
+
+STRATUM_COLS = ("fid", "magbin", "gal_band", "year")
+
+
+def flash_membership(flashes: pd.DataFrame, regions=None) -> dict:
+    """Region membership for flashes at their own sightline/time.
+
+    Needs ra, dec and either ``jd_mid`` or ``jd`` + ``exptime`` (jd is
+    exposure start). Uses the same kernel as image coverage, so flash
+    and image region definitions cannot drift apart.
+    """
+    if "jd_mid" in flashes.columns:
+        jd_mid = flashes["jd_mid"].to_numpy(dtype=float)
+    else:
+        jd_mid = cov.mid_exposure_jd(
+            flashes["jd"].to_numpy(dtype=float),
+            flashes["exptime"].to_numpy(dtype=float) if "exptime" in flashes.columns else 30.0,
+        )
+    res = cov.classify_sightlines(
+        flashes["ra"].to_numpy(dtype=float), flashes["dec"].to_numpy(dtype=float), jd_mid
+    )
+    wanted = regions or cov.REGIONS
+    return {r: res[r] for r in wanted}
+
+
+def attach_flash_strata(flashes: pd.DataFrame, images_cov: pd.DataFrame, region: str) -> pd.DataFrame:
+    """Join flashes to their image stratum/night by pid and add ``in_region``.
+
+    Membership is taken from column ``in_<region>`` if present, else
+    computed from ra/dec/jd. Flashes whose pid has no coverage row are
+    dropped (counted in attrs ``n_dropped_no_image``).
+    """
+    img = images_cov.drop_duplicates("pid")[["pid", "night", *STRATUM_COLS] + (["maglimit"] if "maglimit" in images_cov else [])]
+    out = flashes.merge(img, on="pid", how="inner", suffixes=("", "_img"))
+    n_dropped = int(len(flashes) - len(out))
+    col = f"in_{region}"
+    if col not in out.columns:
+        if not {"ra", "dec"} <= set(out.columns):
+            raise ValueError(f"flashes need {col} or ra/dec/jd to test region {region}")
+        out[col] = flash_membership(out, [region])[region]
+    out.attrs["n_dropped_no_image"] = n_dropped
+    return out
+
+
+def _stratum_codes(frame: pd.DataFrame, stratify: bool):
+    if not stratify:
+        return np.zeros(len(frame), dtype=np.int64), [("all",)]
+    keys = list(frame.groupby(list(STRATUM_COLS), sort=True).groups.keys())
+    code_map = {k: i for i, k in enumerate(keys)}
+    codes = np.array(
+        [code_map[tuple(row)] for row in frame[list(STRATUM_COLS)].itertuples(index=False, name=None)],
+        dtype=np.int64,
+    )
+    return codes, keys
+
+
+def build_sufficient_stats(
+    images_cov: pd.DataFrame,
+    flashes_prepared: pd.DataFrame,
+    region: str,
+    stratify: bool = True,
+    depth_weighted: bool = False,
+    image_weight: np.ndarray | None = None,
+    region_frac: np.ndarray | None = None,
+) -> dict:
+    """Per-night x stratum sufficient statistics for O, E and the bootstrap.
+
+    ``flashes_prepared`` must carry night, stratum cols and ``in_<region>``.
+    Image weights default to area (x depth weight if requested);
+    ``region_frac`` overrides the coverage fraction column (used for the
+    hemispheric variant, where the "area" is 1 per exposure and the
+    region fraction is the hemisphere fraction).
+    """
+    frac_col = f"frac_{region}"
+    if region_frac is None:
+        region_frac = images_cov[frac_col].to_numpy(dtype=float)
+    if image_weight is None:
+        w = images_cov["area_deg2"].to_numpy(dtype=float)
+        if depth_weighted:
+            w = w * 10.0 ** (0.6 * images_cov["maglimit"].to_numpy(dtype=float))
+    else:
+        w = np.asarray(image_weight, dtype=float)
+    region_area = w * np.asarray(region_frac, dtype=float)
+
+    img_codes, stratum_keys = _stratum_codes(images_cov, stratify)
+    # Flash stratum codes must use the same key ordering.
+    if stratify:
+        code_map = {k: i for i, k in enumerate(stratum_keys)}
+        fl_codes = np.array(
+            [code_map.get(tuple(row), -1) for row in flashes_prepared[list(STRATUM_COLS)].itertuples(index=False, name=None)],
+            dtype=np.int64,
+        )
+    else:
+        fl_codes = np.zeros(len(flashes_prepared), dtype=np.int64)
+
+    nights = np.union1d(images_cov["night"].unique(), flashes_prepared["night"].unique())
+    night_index = {n: i for i, n in enumerate(nights)}
+    n_strata = len(stratum_keys)
+    shape = (len(nights), n_strata)
+    A = np.zeros(shape)
+    AR = np.zeros(shape)
+    img_night_idx = np.array([night_index[n] for n in images_cov["night"]], dtype=np.int64)
+    np.add.at(A, (img_night_idx, img_codes), w)
+    np.add.at(AR, (img_night_idx, img_codes), region_area)
+
+    N = np.zeros(shape)
+    O = np.zeros(shape)
+    if len(flashes_prepared):
+        fl_night_idx = np.array([night_index[n] for n in flashes_prepared["night"]], dtype=np.int64)
+        valid = fl_codes >= 0
+        np.add.at(N, (fl_night_idx[valid], fl_codes[valid]), 1.0)
+        in_region = flashes_prepared[f"in_{region}"].to_numpy(dtype=bool)
+        np.add.at(O, (fl_night_idx[valid & in_region], fl_codes[valid & in_region]), 1.0)
+    return {
+        "nights": nights,
+        "stratum_keys": stratum_keys,
+        "A": A,
+        "AR": AR,
+        "N": N,
+        "O": O,
+        "region": region,
+    }
+
+
+def point_R(stats: dict):
+    """(R, O, E) point estimate from sufficient statistics."""
+    a_tot = stats["A"].sum(axis=0)
+    ar_tot = stats["AR"].sum(axis=0)
+    n_tot = stats["N"].sum(axis=0)
+    o_tot = float(stats["O"].sum())
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rho = np.where(a_tot > 0, n_tot / np.where(a_tot > 0, a_tot, 1.0), 0.0)
+    e_tot = float(np.sum(rho * ar_tot))
+    r = o_tot / e_tot if e_tot > 0 else float("nan")
+    return r, o_tot, e_tot
+
+
+def bootstrap_from_stats(stats: dict, n_reps: int = 10_000, seed: int = 0, chunk_reps: int = 1000):
+    """Night-bootstrap distribution of R from sufficient statistics.
+
+    Resamples nights with replacement; per-rep stratum totals are
+    matrix products of night multiplicities with the (night x stratum)
+    statistics, chunked over reps to bound memory.
+    """
+    rng = np.random.default_rng(seed)
+    n_nights = len(stats["nights"])
+    A, AR, N, O = stats["A"], stats["AR"], stats["N"], stats["O"]
+    o_vec = O.sum(axis=1)
+    reps = np.full(n_reps, np.nan)
+    done = 0
+    while done < n_reps:
+        m = min(chunk_reps, n_reps - done)
+        mult = rng.multinomial(n_nights, np.full(n_nights, 1.0 / n_nights), size=m).astype(float)
+        a_s = mult @ A
+        ar_s = mult @ AR
+        n_s = mult @ N
+        o_s = mult @ o_vec
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho = np.where(a_s > 0, n_s / np.where(a_s > 0, a_s, 1.0), 0.0)
+        e_s = np.sum(rho * ar_s, axis=1)
+        reps[done : done + m] = np.where(e_s > 0, o_s / np.where(e_s > 0, e_s, 1.0), np.nan)
+        done += m
+    r_point, o_tot, e_tot = point_R(stats)
+    finite = reps[np.isfinite(reps)]
+    if finite.size == 0:
+        return {"R": r_point, "O": o_tot, "E": e_tot, "ci_lo": np.nan, "ci_hi": np.nan,
+                "p_two_sided": np.nan, "reps": reps}
+    p = 2.0 * min(float(np.mean(finite < 1.0)), float(np.mean(finite > 1.0)))
+    return {
+        "R": r_point,
+        "O": o_tot,
+        "E": e_tot,
+        "ci_lo": float(np.percentile(finite, 2.5)),
+        "ci_hi": float(np.percentile(finite, 97.5)),
+        "p_two_sided": float(min(p, 1.0)),
+        "reps": reps,
+    }
+
+
+def ratio_estimate(
+    images_cov: pd.DataFrame,
+    flashes: pd.DataFrame,
+    region: str = "umbra_42164",
+    stratify: bool = True,
+    depth_weighted: bool = False,
+    n_boot: int = 10_000,
+    seed: int = 0,
+) -> dict:
+    """Full R estimate with night-bootstrap CI for one flash group/region."""
+    prepared = attach_flash_strata(flashes, images_cov, region)
+    stats = build_sufficient_stats(images_cov, prepared, region, stratify=stratify, depth_weighted=depth_weighted)
+    res = bootstrap_from_stats(stats, n_reps=n_boot, seed=seed)
+    res.update(
+        {
+            "region": region,
+            "n_flashes_used": int(len(prepared)),
+            "n_flashes_dropped_no_image": int(prepared.attrs.get("n_dropped_no_image", 0)),
+            "n_nights": int(len(stats["nights"])),
+            "n_strata": int(len(stats["stratum_keys"])),
+            "significant_00027": bool(np.isfinite(res["p_two_sided"]) and res["p_two_sided"] < 0.0027),
+        }
+    )
+    return res
+
+
+def _fibonacci_hemisphere(n_samples: int) -> np.ndarray:
+    """Deterministic equal-area sample directions on the unit hemisphere
+    (z >= 0), horizon coordinates (east, north, up)."""
+    i = (np.arange(n_samples) + 0.5) / n_samples
+    z = i
+    r = np.sqrt(np.maximum(0.0, 1.0 - z**2))
+    az = i * n_samples * 2.399963229728653  # golden angle spiral
+    return np.column_stack([r * np.sin(az), r * np.cos(az), z])
+
+
+def hemispheric_fractions(jd_mid, region: str = "umbra_42164", n_samples: int = 512, chunk_images: int = 500):
+    """Per-exposure fraction of the visible hemisphere inside ``region``.
+
+    The visible hemisphere is the set of topocentric directions above
+    the horizon at Palomar at mid-exposure. ``n_samples`` deterministic
+    Fibonacci directions on that hemisphere are classified with the same
+    kernel as everything else (one evaluation per exposure; this variant
+    is a sensitivity analysis, not the main statistic).
+    """
+    jd_mid = np.asarray(jd_mid, dtype=float).ravel()
+    template = _fibonacci_hemisphere(n_samples)
+    out = np.empty(len(jd_mid))
+    for lo in range(0, len(jd_mid), chunk_images):
+        jd = jd_mid[lo : lo + chunk_images]
+        sun_unit, dist, eps = cov._sun_of_date(jd)
+        obs = cov._observer_of_date(jd)
+        up = obs / np.linalg.norm(obs, axis=1, keepdims=True)
+        east = np.column_stack([-up[:, 1], up[:, 0], np.zeros(len(jd))])
+        east /= np.linalg.norm(east, axis=1, keepdims=True)
+        north = np.cross(up, east)
+        dirs = (
+            template[None, :, 0:1] * east[:, None, :]
+            + template[None, :, 1:2] * north[:, None, :]
+            + template[None, :, 2:3] * up[:, None, :]
+        )
+        dirs /= np.linalg.norm(dirs, axis=-1, keepdims=True)
+        cls = cov._classify_units(dirs, obs[:, None, :], sun_unit[:, None, :], dist[:, None], eps[:, None])
+        out[lo : lo + len(jd)] = cls[region].mean(axis=1)
+    return out
+
+
+def hemispheric_ratio(
+    images_cov: pd.DataFrame,
+    flashes: pd.DataFrame,
+    region: str = "umbra_42164",
+    n_boot: int = 10_000,
+    seed: int = 0,
+    n_samples: int = 512,
+) -> dict:
+    """1950s-style hemispheric expectation: E = N * mean_i(f_i^hemi)."""
+    prepared = attach_flash_strata(flashes, images_cov, region)
+    hemi = hemispheric_fractions(images_cov["obsjd_mid"].to_numpy(dtype=float), region, n_samples=n_samples)
+    stats = build_sufficient_stats(
+        images_cov,
+        prepared,
+        region,
+        stratify=False,
+        image_weight=np.ones(len(images_cov)),
+        region_frac=hemi,
+    )
+    res = bootstrap_from_stats(stats, n_reps=n_boot, seed=seed)
+    res.update(
+        {
+            "region": region,
+            "variant": "hemispheric",
+            "n_flashes_used": int(len(prepared)),
+            "n_nights": int(len(stats["nights"])),
+        }
+    )
+    return res
