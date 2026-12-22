@@ -183,7 +183,7 @@ def simulate_aggregated_stats(cov_df, rates, global_rate, region, deficit, rng, 
 
 def run_power(data_root, region="umbra_42164", deficits=DEFICITS, n_sims=100, n_sims_full=30,
               boot_reps=2000, full_images=67_500_000, seed=20261222, limit_images=None,
-              out_csv=None, do_literal=True, do_aggregated=True):
+              out_csv=None, do_literal=True, do_aggregated=True, flash_rate_per_image=None):
     rng = np.random.default_rng(seed)
     t0 = time.time()
     images_joint = load_tuning_images(Path(data_root))
@@ -196,6 +196,13 @@ def run_power(data_root, region="umbra_42164", deficits=DEFICITS, n_sims=100, n_
         images_joint.drop_duplicates("pid").set_index("pid").loc[cov_df["pid"]].reset_index()
     )
     rates, global_rate, n_oneoff = tuning_stratum_rates(cov_df, Path(data_root))
+    if flash_rate_per_image is not None:
+        # Rescale the (loose oneoff) stratum rates to a measured survivor
+        # rate per image (e.g. from run_shadow_test.py), keeping the
+        # stratum shape. global_rate becomes the assumed flash rate.
+        scale = float(flash_rate_per_image) / global_rate if global_rate > 0 else 0.0
+        rates = {k: v * scale for k, v in rates.items()}
+        global_rate = float(flash_rate_per_image)
     frac_mean = float(np.average(cov_df[f"frac_{region}"], weights=cov_df["area_deg2"]))
     summary = {
         "region": region,
@@ -278,12 +285,15 @@ def main(argv=None):
     ap.add_argument("--out-csv", default=None)
     ap.add_argument("--no-literal", action="store_true")
     ap.add_argument("--no-aggregated", action="store_true")
+    ap.add_argument("--flash-rate-per-image", type=float, default=None,
+                    help="assumed flashes/image (rescales loose-oneoff stratum rates); default: measured loose rate")
     args = ap.parse_args(argv)
     summary = run_power(
         args.data_root, region=args.region, deficits=tuple(args.deficits),
         n_sims=args.n_sims, n_sims_full=args.n_sims_full, boot_reps=args.boot_reps,
         full_images=args.full_images, seed=args.seed, limit_images=args.limit_images,
         out_csv=args.out_csv, do_literal=not args.no_literal, do_aggregated=not args.no_aggregated,
+        flash_rate_per_image=args.flash_rate_per_image,
     )
     print(json.dumps(summary, indent=2, default=str))
     return 0

@@ -69,14 +69,14 @@ def flash_membership(flashes: pd.DataFrame, regions=None) -> dict:
     return {r: res[r] for r in wanted}
 
 
-def attach_flash_strata(flashes: pd.DataFrame, images_cov: pd.DataFrame, region: str) -> pd.DataFrame:
+def attach_flash_strata(flashes: pd.DataFrame, images_cov: pd.DataFrame, region: str, stratum_cols=STRATUM_COLS) -> pd.DataFrame:
     """Join flashes to their image stratum/night by pid and add ``in_region``.
 
     Membership is taken from column ``in_<region>`` if present, else
     computed from ra/dec/jd. Flashes whose pid has no coverage row are
     dropped (counted in attrs ``n_dropped_no_image``).
     """
-    img = images_cov.drop_duplicates("pid")[["pid", "night", *STRATUM_COLS] + (["maglimit"] if "maglimit" in images_cov else [])]
+    img = images_cov.drop_duplicates("pid")[["pid", "night", *stratum_cols] + (["maglimit"] if "maglimit" in images_cov else [])]
     out = flashes.merge(img, on="pid", how="inner", suffixes=("", "_img"))
     n_dropped = int(len(flashes) - len(out))
     col = f"in_{region}"
@@ -88,16 +88,40 @@ def attach_flash_strata(flashes: pd.DataFrame, images_cov: pd.DataFrame, region:
     return out
 
 
-def _stratum_codes(frame: pd.DataFrame, stratify: bool):
+def _encode_strata(frame: pd.DataFrame, cols, uniques=None):
+    """Mixed-radix integer key per row for ``cols`` (numeric columns).
+
+    Returns (combined_key, uniques) where uniques is the per-column
+    sorted unique values (computed when not supplied). Values not in
+    ``uniques`` get key -1.
+    """
+    if uniques is None:
+        uniques = [np.unique(frame[c].to_numpy()) for c in cols]
+    codes = []
+    valid = np.ones(len(frame), dtype=bool)
+    dims = []
+    for vals_u, c in zip(uniques, cols):
+        vals = frame[c].to_numpy()
+        code = np.searchsorted(vals_u, vals)
+        code_clip = np.clip(code, 0, len(vals_u) - 1)
+        valid &= (code < len(vals_u)) & (vals_u[code_clip] == vals)
+        codes.append(code_clip)
+        dims.append(len(vals_u))
+    combined = np.ravel_multi_index(codes, dims).astype(np.int64) if codes else np.zeros(len(frame), dtype=np.int64)
+    combined = np.where(valid, combined, -1)
+    return combined, uniques
+
+
+def _stratum_codes(frame: pd.DataFrame, stratify: bool, stratum_cols=STRATUM_COLS):
     if not stratify:
         return np.zeros(len(frame), dtype=np.int64), [("all",)]
-    keys = list(frame.groupby(list(STRATUM_COLS), sort=True).groups.keys())
-    code_map = {k: i for i, k in enumerate(keys)}
-    codes = np.array(
-        [code_map[tuple(row)] for row in frame[list(STRATUM_COLS)].itertuples(index=False, name=None)],
-        dtype=np.int64,
-    )
-    return codes, keys
+    combined, uniques = _encode_strata(frame, list(stratum_cols))
+    uniq_combined, codes = np.unique(combined, return_inverse=True)
+    keys = []
+    for key in uniq_combined:
+        idx = np.unravel_index(int(key), [len(u) for u in uniques])
+        keys.append(tuple(u[i] for u, i in zip(uniques, idx)))
+    return codes.astype(np.int64), keys
 
 
 def build_sufficient_stats(
@@ -108,6 +132,7 @@ def build_sufficient_stats(
     depth_weighted: bool = False,
     image_weight: np.ndarray | None = None,
     region_frac: np.ndarray | None = None,
+    stratum_cols=STRATUM_COLS,
 ) -> dict:
     """Per-night x stratum sufficient statistics for O, E and the bootstrap.
 
@@ -128,31 +153,34 @@ def build_sufficient_stats(
         w = np.asarray(image_weight, dtype=float)
     region_area = w * np.asarray(region_frac, dtype=float)
 
-    img_codes, stratum_keys = _stratum_codes(images_cov, stratify)
+    img_codes, stratum_keys = _stratum_codes(images_cov, stratify, stratum_cols)
     # Flash stratum codes must use the same key ordering.
     if stratify:
-        code_map = {k: i for i, k in enumerate(stratum_keys)}
-        fl_codes = np.array(
-            [code_map.get(tuple(row), -1) for row in flashes_prepared[list(STRATUM_COLS)].itertuples(index=False, name=None)],
-            dtype=np.int64,
-        )
+        img_combined, uniques = _encode_strata(images_cov, list(stratum_cols))
+        fl_combined, _ = _encode_strata(flashes_prepared, list(stratum_cols), uniques=uniques)
+        uniq_combined = np.unique(img_combined)
+        pos = np.searchsorted(uniq_combined, fl_combined)
+        fl_codes = np.full(len(flashes_prepared), -1, dtype=np.int64)
+        ok = (fl_combined >= 0) & (pos < len(uniq_combined))
+        match = np.zeros(len(flashes_prepared), dtype=bool)
+        match[ok] = uniq_combined[pos[ok]] == fl_combined[ok]
+        fl_codes[match] = pos[match]
     else:
         fl_codes = np.zeros(len(flashes_prepared), dtype=np.int64)
 
     nights = np.union1d(images_cov["night"].unique(), flashes_prepared["night"].unique())
-    night_index = {n: i for i, n in enumerate(nights)}
     n_strata = len(stratum_keys)
     shape = (len(nights), n_strata)
     A = np.zeros(shape)
     AR = np.zeros(shape)
-    img_night_idx = np.array([night_index[n] for n in images_cov["night"]], dtype=np.int64)
+    img_night_idx = np.searchsorted(nights, images_cov["night"].to_numpy()).astype(np.int64)
     np.add.at(A, (img_night_idx, img_codes), w)
     np.add.at(AR, (img_night_idx, img_codes), region_area)
 
     N = np.zeros(shape)
     O = np.zeros(shape)
     if len(flashes_prepared):
-        fl_night_idx = np.array([night_index[n] for n in flashes_prepared["night"]], dtype=np.int64)
+        fl_night_idx = np.searchsorted(nights, flashes_prepared["night"].to_numpy()).astype(np.int64)
         valid = fl_codes >= 0
         np.add.at(N, (fl_night_idx[valid], fl_codes[valid]), 1.0)
         in_region = flashes_prepared[f"in_{region}"].to_numpy(dtype=bool)
@@ -231,10 +259,11 @@ def ratio_estimate(
     depth_weighted: bool = False,
     n_boot: int = 10_000,
     seed: int = 0,
+    stratum_cols=STRATUM_COLS,
 ) -> dict:
     """Full R estimate with night-bootstrap CI for one flash group/region."""
-    prepared = attach_flash_strata(flashes, images_cov, region)
-    stats = build_sufficient_stats(images_cov, prepared, region, stratify=stratify, depth_weighted=depth_weighted)
+    prepared = attach_flash_strata(flashes, images_cov, region, stratum_cols=stratum_cols)
+    stats = build_sufficient_stats(images_cov, prepared, region, stratify=stratify, depth_weighted=depth_weighted, stratum_cols=stratum_cols)
     res = bootstrap_from_stats(stats, n_reps=n_boot, seed=seed)
     res.update(
         {

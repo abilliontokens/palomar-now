@@ -63,6 +63,7 @@ __all__ = [
     "REGIONS",
     "classify_sightlines",
     "compute_coverage",
+    "ecliptic_lat_deg",
     "galactic_lat_deg",
     "image_area_deg2",
     "jd_to_ymd",
@@ -395,6 +396,24 @@ def _gal_band(abs_b_deg):
     return np.where(abs_b_deg < 15.0, 0, np.where(abs_b_deg < 30.0, 1, 2)).astype(np.int8)
 
 
+def ecliptic_lat_deg(ra_deg, dec_deg):
+    """Ecliptic latitude (deg) of ICRS directions (J2000, fixed obliquity).
+
+    Used only as an image-stratum key (see run_shadow_test.py); the
+    shadow kernel itself works in mean-of-date coordinates.
+    """
+    ra = np.radians(np.asarray(ra_deg, dtype=float))
+    dec = np.radians(np.asarray(dec_deg, dtype=float))
+    eps = np.radians(23.43928)
+    sinb = np.sin(dec) * np.cos(eps) - np.cos(dec) * np.sin(ra) * np.sin(eps)
+    return np.degrees(np.arcsin(np.clip(sinb, -1.0, 1.0)))
+
+
+def _ecl_band(abs_beta_deg):
+    return np.where(abs_beta_deg < 10.0, 0, np.where(abs_beta_deg < 30.0, 1, 2)).astype(np.int8)
+
+
+
 def compute_coverage(images: pd.DataFrame, chunk_rows: int = 20_000) -> pd.DataFrame:
     """Coverage rows for joined IRSA image rows.
 
@@ -448,6 +467,8 @@ def compute_coverage(images: pd.DataFrame, chunk_rows: int = 20_000) -> pd.DataF
                 "area_deg2": _quad_area_deg2(corners),
                 "gal_lat_deg": b_deg,
                 "gal_band": _gal_band(np.abs(b_deg)),
+                "ecl_lat_deg": ecliptic_lat_deg(centre_ra, centre_dec),
+                "ecl_band": _ecl_band(np.abs(ecliptic_lat_deg(centre_ra, centre_dec))),
                 "magbin": (np.floor(part["maglimit"].to_numpy(dtype=float) * 2) / 2.0),
                 "year": year.astype(np.int32),
                 "night": (year * 10000 + month * 100 + day).astype(np.int32),
