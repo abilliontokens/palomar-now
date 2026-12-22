@@ -5,6 +5,8 @@ Usage:
     python src/diskguard.py --report   # print usage only
 
 Cap comes from PALOMAR_DISK_CAP_GB (default: 200 on Linux/server, 100 on Windows/PC).
+New downloads are refused once usage would pass 95% of the cap (plan rule 7), leaving headroom
+for derived tables written during processing.
 Download scripts call `ensure_room(expected_bytes)` before each batch.
 """
 from __future__ import annotations
@@ -16,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CAP_GB = 100 if os.name == "nt" else 200
+REFUSE_FRACTION = 0.95
 SKIP = {".venv", ".git"}
 
 
@@ -40,13 +43,14 @@ class DiskCapExceeded(RuntimeError):
 
 
 def ensure_room(expected_bytes: int = 0, root: Path = ROOT) -> int:
-    """Raise DiskCapExceeded if writing expected_bytes would pass the cap. Returns bytes free under cap."""
-    used, cap = used_bytes(root), cap_bytes()
-    if used + expected_bytes > cap:
+    """Raise DiskCapExceeded if writing expected_bytes would pass 95% of the cap. Returns bytes left before refusal."""
+    used, limit = used_bytes(root), int(cap_bytes() * REFUSE_FRACTION)
+    if used + expected_bytes > limit:
         raise DiskCapExceeded(
-            f"project uses {used / 1024**3:.2f} GB, +{expected_bytes / 1024**3:.2f} GB would pass cap {cap / 1024**3:.0f} GB"
+            f"project uses {used / 1024**3:.2f} GB, +{expected_bytes / 1024**3:.2f} GB would pass "
+            f"{REFUSE_FRACTION:.0%} of cap ({limit / 1024**3:.0f} GB)"
         )
-    return cap - used - expected_bytes
+    return limit - used - expected_bytes
 
 
 def main() -> int:
@@ -58,7 +62,7 @@ def main() -> int:
     print(f"{args.root}: {used / 1024**3:.2f} GB used of {cap / 1024**3:.0f} GB cap ({100 * used / cap:.1f}%)")
     if args.report:
         return 0
-    return 0 if used <= cap else 1
+    return 0 if used <= cap * REFUSE_FRACTION else 1
 
 
 if __name__ == "__main__":

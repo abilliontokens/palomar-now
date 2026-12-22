@@ -156,12 +156,12 @@ Checked 2026-12-22.
 
 Each phase ends with a **gate**: a concrete check that must pass before the next phase starts. Status is tracked in `STATUS.md`.
 
-### Phase 0: Setup (partly done 2026-12-22)
+### Phase 0: Setup (done 2026-12-22)
 - [x] Installed `uv` 0.14.0, ffmpeg 9.1 and Typst 0.15.1 on the PC with winget. The binaries are in `%LOCALAPPDATA%\Microsoft\WinGet\Links`, which is on PATH in new terminals.
 - [x] PC: `C:\ET_Study\palomar-now\.venv` (Python 3.12) with astropy, astroquery, astropy-healpix, numpy, scipy, pandas, pyarrow, fastavro, fink-client, skyfield, sgp4, photutils, matplotlib, tqdm, requests and python-dotenv. All of them import. `healpy` has no Windows build, so the PC uses `astropy-healpix` and HEALPix-heavy work runs on the server.
 - [x] Server (verified 2026-12-22): `~/et-study/palomar-now/.venv` with the same packages plus `healpy` and `manim` 0.22.1 (video animations). System tools: ffmpeg 6.1, sqlite3, GNU parallel, Typst 0.15.1 (`~/.local/bin`, added to PATH), pdflatex, python3-dev, and the cairo/pango libraries manim needs. Already present: git, tmux, rsync, gh, jq, curl. Note: Ubuntu's `needrestart` hook can hang `apt` on this busy server, so installs run with `NEEDRESTART_SUSPEND=1`.
-- [ ] Make it a git repository with folders `data/` (gitignored), `src/`, `notebooks/`, `results/`, `docs/`, `paper/` and `video/`. Mirror `src/` to the server with git.
-- [ ] Write the disk-guard script (100 GB cap on the PC, 200 GB on the server), logging, and `docs/lab_notebook.md` (dated entries for each step).
+- [x] Make it a git repository with folders `data/` (gitignored), `src/`, `notebooks/`, `results/`, `docs/`, `paper/` and `video/`. Mirror `src/` to the server with git.
+- [x] Write the disk-guard script (100 GB cap on the PC, 200 GB on the server; refuses at 95%), logging, and `docs/lab_notebook.md` (dated entries for each step).
 - **Gate:** the environments import on both machines (done), and the disk guard is tested.
 
 ### Phase 1: Prior-work dossier
