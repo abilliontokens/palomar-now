@@ -83,3 +83,9 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - Unexplained flashes with satellites excluded: R = 1.006 in the umbra, all regions consistent with 1.
   - The asteroid-template ratio D is about 0.66 for unexplained, stars and the 1% all-alert sample alike, so it mostly reflects the asteroid opposition excess (R_asteroid 1.1–2.1, depending on magnitude).
   - The jump of the unexplained R from 1.64 (195 nights) to 1.01 (254 nights) lies outside the round-1 interval and is being attributed factor by factor before the freeze.
+- **Attribution of the unexplained-group shift** (`docs/control_check_tuning.md`, Attribution section):
+  - Round-1 R = 1.637 is reproduced exactly by the round-2 code on the same 195 nights. Satellite exclusion changes it by +0.054, the fuller C2 by +0.001; there is no code effect.
+  - The 60 nights added since round 1 (2025-05 to 2026-12) alone give R = 0.54 [0.34, 0.79].
+  - Per-year pooled R runs from 2.6 (2018) to 0.5 (2026). In 2026 the deficit sits within ~10° of the anti-solar point, survives within-night strata, appears in both filters and at high `drb`, and is not driven by one field or quadrant. Known asteroids (1.34) and the 1% all-alert sample (1.15) look normal there.
+  - Leading hypothesis: the alert's asteroid label (`ssdistnr`) uses the catalogue of the alert date. Early "unexplained" flashes therefore include many asteroids discovered later, which produce the near-opposition excess. By 2025–26 far more asteroids are catalogued, so a different population remains.
+  - Test: re-label every survivor against today's catalogue (subagent `CurrentAsteroids`, kete or equivalent). No expectation for the unexplained group will be frozen until this is done. The within-night estimator (`eclnight`) is the likely primary statistic, with a per-year breakdown.
