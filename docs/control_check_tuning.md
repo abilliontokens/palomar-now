@@ -458,6 +458,145 @@ sat_MEO 2,471, sat_GEO 2,107). Final tables:
 `results/tuning_shadow3_summary.json` (variants base/eclband/eclnight;
 per‑year rows in the template CSV).
 
+## Final checks: does the labelling itself create the unexplained_now deficit?
+
+Tuning nights only; runner snapshot of `docs/asteroid_relabel.md`
+(256 primary nights, 4.53M survivors). Estimator: within‑night
+(`eclnight`) R at 42,164 km unless stated. Scripts:
+`src/final_chance.py`, `src/final_diag.py`, `src/final_iband.py`
+(run in that order from the repo root); tables `results/final_*`.
+
+### 1. Chance coincidence of each label, in vs out of the shadow
+
+Positions kept, exposure times shifted: asteroids ±1 d (all nights,
+`run_astlabel.py --time-shift-days`), satellites +1 h, +2 h, −1 h,
+−2 h (every 3rd primary night, `run_satlabel.py --shift-hours`).
+Star and `ssdistnr` are packet fields, so their chance rate is
+estimated from the density in an annulus outside the match radius.
+
+| label (chance rate, % of survivors) | umbra in | umbra out | DFS in | DFS out |
+|---|---:|---:|---:|---:|
+| asteroid_now +1 d / −1 d | 0.237 / 0.225 | 0.240 / 0.243 | 0.241 / 0.229 | 0.240 / 0.242 |
+| satellite, mean of 4 shifts (range 0.61–0.83) | 0.709 | 0.706 | 0.734 | 0.705 |
+| star (annulus 1.5–15″) | 0.467 | 0.504 | 0.459 | 0.503 |
+| asteroid_alert (annulus 10–60″; subset of asteroid_now) | 0.003 | 0.016 | 0.002 | 0.015 |
+| **combined** (asteroid_now, satellite, star) | **1.40** | **1.44** | **1.42** | **1.44** |
+
+- Expected R under no signal, (1−p_in)/(1−p_out): **1.0004** (umbra),
+  **1.0002** (DFS).
+- Inside the estimator: removing from `unexplained_now` whatever a
+  shifted labelling would remove moves R by a factor **1.003** (umbra)
+  and **1.004** (DFS), asteroid and satellite combined; no single
+  shift moves it by more than 0.7%. (Satellite shifts act on the
+  80‑night subset, where R is 0.905.)
+- **The labelling does not create the deficit.** Chance removal is the
+  same inside and outside the shadow to within 0.05 percentage points,
+  against a 23% deficit.
+- **The satellite label is mostly chance on the whole survivor set**:
+  real‑time match rate 0.81% of survivors vs 0.61–0.83% at shifted
+  times (not the identical night set). Read the all‑satellite and
+  LEO/MEO groups as mostly random coincidences; only the GEO class
+  shows a shadow signature.
+- A first run of these satellite shifts was invalid (the new
+  `--shift-hours` option shifted by seconds; 35,376 of 36,596 matches
+  repeated the real ones). Fixed before the numbers above; on one test
+  night the corrected shift shares 0 matches with the real labelling.
+  Earlier committed results never used this option.
+
+### 2. All classes and placebos in the final setup
+
+| group (N) | umbra | DFS | 8,371 | 16,371 | 26,371 |
+|---|---|---|---|---|---|
+| unexplained_now (279,201) | **0.768** [0.64, 0.93] | **0.763** [0.62, 0.94] | 0.975 [0.95, 1.01] | 0.974 [0.85, 1.08] | 0.858 [0.71, 0.99] |
+| star (17,919) | 1.049 [0.85, 1.25] | 1.087 [0.85, 1.36] | 0.988 | 0.986 | 1.056 |
+| asteroid_now (4,184,133) | 1.307 [1.27, 1.34] | 1.294 [1.25, 1.34] | 1.098 | 1.213 | 1.274 |
+| satellite (30,552) | 1.250 [1.16, 1.34] | 1.231 [1.12, 1.35] | 1.080 | 1.178 | 1.242 |
+| sat_GEO (2,107) | 0.481 [0.23, 0.82] | 0.216 [0.05, 0.50] | 0.864 | 0.653 | 0.740 |
+| sat_MEO (2,471) | 1.146 [0.92, 1.40] | 1.075 [0.79, 1.39] | 1.103 | 1.206 | 1.293 |
+| sat_LEO (25,974) | 1.279 [1.18, 1.38] | 1.268 [1.14, 1.40] | 1.090 | 1.194 | 1.255 |
+| train (15,043) | 0.163 [0.00, 0.41] | 0.000 | 0.746 | 0.461 | 0.414 |
+
+| placebo | unexplained_now | star | asteroid_now | sat_GEO | sat_MEO | sat_LEO | train |
+|---|---|---|---|---|---|---|---|
+| +30° umbra | 0.950 [0.79, 1.10] | 0.904 | 1.136 | 0.628 [0.26, 1.10] | 1.114 | 1.121 | 1.114 |
+| −30° umbra | **1.316 [1.11, 1.54]** | 0.992 | 1.094 | 0.598 [0.34, 0.93] | 1.119 | 1.170 | 0.557 |
+| +30° DFS | 0.927 [0.74, 1.12] | 0.879 | 1.124 | 0.700 | 1.060 | 1.142 | 1.082 |
+| −30° DFS | **1.346 [1.10, 1.64]** | 1.076 | 1.071 | 0.425 [0.19, 0.72] | 1.127 | 1.165 | 0.217 |
+
+**The −30° placebo fails for `unexplained_now`** (excess, CI excludes
+1), in g+r (1.29 [1.02, 1.64]) and in i (1.35 [1.03, 1.56]). Under
+preregistration section 8 a failed placebo means the method is not yet
+fit for a Q2 statement. A ±30% excursion in a same‑size control region
+is as large as the deficit itself.
+
+Per year, `unexplained_now`:
+
+| year | umbra R [95% CI] | DFS R | leave‑year‑out, umbra |
+|---|---|---:|---|
+| 2018 (E=3) | 1.52 [0.00, 2.53] | 1.94 | 0.767 [0.65, 0.93] |
+| 2019 | 1.18 [0.60, 1.33] | 1.24 | 0.751 [0.63, 0.91] |
+| 2020 | 0.88 [0.70, 1.43] | 0.90 | 0.757 [0.63, 0.93] |
+| 2021 | 1.03 [0.85, 1.29] | 1.04 | 0.748 [0.62, 0.92] |
+| 2022 | 0.96 [0.64, 1.15] | 1.02 | 0.746 [0.62, 0.92] |
+| 2023 | 0.65 [0.31, 1.15] | 0.81 | 0.770 [0.65, 0.93] |
+| 2024 | 1.94 [1.19, 2.28] | 1.86 | 0.737 [0.62, 0.88] |
+| 2025 | 1.00 [0.64, 1.25] | 1.06 | 0.748 [0.63, 0.92] |
+| 2026 | **0.57 [0.42, 0.71]** | **0.54** | **1.029 [0.89, 1.19]** |
+
+### 3. Does the deficit look like residual satellite glints?
+
+**Altitude:** the deficit grows with altitude (0.975 at 8,371 km,
+0.974, 0.858, 0.768 at 42,164 km). It does not have the LEO–MEO form
+(larger at low radius).
+
+**Filter — the main finding:**
+
+| band | unexplained_now umbra | DFS | 26,371 | 16,371 | +30° / −30° umbra | asteroid_now umbra | star umbra |
+|---|---|---|---|---|---|---|---|
+| g+r (248,208) | **0.949** [0.82, 1.09] | 0.986 [0.82, 1.15] | 0.976 | 1.010 | 1.03 / 1.29 | 1.298 | 1.084 |
+| i (30,993) | **0.559** [0.36, 0.75] | 0.517 [0.31, 0.70] | 0.709 | 0.912 | 0.78 / 1.35 | 1.389 | 0.59 (E=7) |
+
+(g alone 1.02, r alone 0.92.) i‑band images in this sample exist only
+in 2025–26 (34 nights), yet carry 1,208 of the 2,600 expected in‑umbra
+flashes: the i‑band unexplained rate per image is 3–5 times the g+r
+rate. Within i, four nights (20260318, 20260315, 20260224, 20260313)
+supply most of the shortfall; 16 of the 19 i‑band nights with E≥5 are
+below expectation. g+r is also low in 2026 alone (0.617 [0.44, 0.85],
+O=171, E=277) and high in 2024 (1.94 [1.19, 2.28]), so year‑to‑year
+scatter in g+r is about as large as the 2026 dip.
+
+**Other splits** (all nights):
+
+| split | R [95% CI] |
+|---|---|
+| magpsf 16–18 / 18–19 / 19–20 / ≥20 | 0.76 [0.55, 1.04] / 0.66 [0.53, 0.84] / 0.80 [0.67, 0.96] / 0.87 [0.69, 1.07] |
+| airmass tercile low / mid / high | 0.87 [0.60, 1.09] / 0.72 [0.63, 0.93] / 0.89 [0.80, 0.99] |
+| UT 4–6 / 6–8 / 8–10 h | 0.73 [0.51, 1.01] / 0.66 [0.49, 0.92] / 0.90 [0.80, 1.12] |
+
+Distance from the anti‑solar point θ: the umbra lies entirely within
+θ<30° (R=0.80 [0.71, 0.94] with images restricted to θ<30°), so R
+cannot be split further. The observed/expected density within a night
+is 0.86 at θ<10°, 0.96–1.00 at 10–30° and 0.94–1.05 beyond.
+
+**Rates per image by year:**
+
+| year | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| unexplained_now | 0.007 | 0.044 | 0.136 | 0.081 | 0.071 | 0.079 | 0.038 | 0.054 | 0.099 |
+| satellite‑matched | 0.0032 | 0.0037 | 0.0049 | 0.0070 | 0.0078 | 0.0073 | 0.0062 | 0.0087 | 0.0202 |
+
+The satellite‑match rate more than doubles in 2026. Given item 1 that
+is largely more chance matches from a larger catalogue;
+`unexplained_now` does not track it over the other years.
+
+**Reading.** Not a labelling artefact and not the LEO–MEO glint form.
+The pooled 0.768 is driven by 2026, mostly by i‑band data on a few
+nights; without 2026, or in g+r alone, the statistic is consistent
+with 1. Before freezing `unexplained_now` as primary, the parent
+should settle (i) whether i‑band is in the primary sample (a g+r
+restriction chosen now is a tuning‑data choice and must be logged as
+such, with i reported beside it), and (ii) the failing −30° placebo.
+
 ## Caveats
 
 - **C2 isolation is tuning-nights-only** (neighbours on main-sample

@@ -1,0 +1,62 @@
+coverage: reusing cache /home/abilliontokens/et-study/palomar-now/results/coverage_tuning_ast.parquet, filtered 3805396->3805396 images (0.968 of selected pids)
+g+r | unexplained_now | umbra_42164 | 248208 | 0.949 [0.816,1.087] O=1321 E=1391 p=0.4384 nights=249
+g+r | unexplained_now | dfs_42164 | 248208 | 0.986 [0.819,1.150] O=797 E=808 p=0.8626 nights=249
+g+r | unexplained_now | umbra_26371 | 248208 | 0.976 [0.894,1.060] O=3386 E=3470 p=0.5488 nights=249
+g+r | unexplained_now | umbra_16371 | 248208 | 1.010 [0.917,1.104] O=10328 E=10222 p=0.8186 nights=249
+g+r | unexplained_now | placebo_p30_umbra_42164 | 248208 | 1.030 [0.930,1.125] O=1825 E=1772 p=0.5700 nights=249
+g+r | unexplained_now | placebo_m30_umbra_42164 | 248208 | 1.287 [1.021,1.643] O=2107 E=1637 p=0.0248 nights=249
+g+r | asteroid_now | umbra_42164 | 3819136 | 1.298 [1.255,1.338] O=224139 E=172676 p=0.0000 nights=249
+g+r | asteroid_now | dfs_42164 | 3819136 | 1.287 [1.239,1.332] O=133666 E=103843 p=0.0000 nights=249
+g+r | asteroid_now | umbra_26371 | 3819136 | 1.268 [1.239,1.298] O=450895 E=355505 p=0.0000 nights=249
+g+r | asteroid_now | umbra_16371 | 3819136 | 1.213 [1.191,1.235] O=919111 E=757975 p=0.0000 nights=249
+g+r | asteroid_now | placebo_p30_umbra_42164 | 3819136 | 1.140 [1.106,1.172] O=186523 E=163668 p=0.0000 nights=249
+g+r | asteroid_now | placebo_m30_umbra_42164 | 3819136 | 1.111 [1.077,1.146] O=175512 E=158026 p=0.0000 nights=249
+g+r | star | umbra_42164 | 17162 | 1.084 [0.886,1.302] O=97 E=89 p=0.4216 nights=249
+g+r | star | dfs_42164 | 17162 | 1.137 [0.892,1.414] O=55 E=48 p=0.2960 nights=249
+g+r | star | umbra_26371 | 17162 | 1.072 [0.948,1.204] O=235 E=219 p=0.2424 nights=249
+g+r | star | umbra_16371 | 17162 | 0.991 [0.931,1.053] O=678 E=684 p=0.7920 nights=249
+g+r | star | placebo_p30_umbra_42164 | 17162 | 0.880 [0.727,1.020] O=111 E=126 p=0.0990 nights=249
+g+r | star | placebo_m30_umbra_42164 | 17162 | 0.959 [0.809,1.101] O=106 E=111 p=0.5866 nights=249
+i | unexplained_now | umbra_42164 | 30993 | 0.559 [0.358,0.753] O=676 E=1208 p=0.0000 nights=34
+i | unexplained_now | dfs_42164 | 30993 | 0.517 [0.306,0.704] O=380 E=735 p=0.0000 nights=34
+i | unexplained_now | umbra_26371 | 30993 | 0.709 [0.367,0.995] O=1952 E=2755 p=0.0464 nights=34
+i | unexplained_now | umbra_16371 | 30993 | 0.912 [0.590,1.154] O=5402 E=5922 p=0.5408 nights=34
+i | unexplained_now | placebo_p30_umbra_42164 | 30993 | 0.775 [0.473,1.270] O=627 E=809 p=0.4856 nights=34
+i | unexplained_now | placebo_m30_umbra_42164 | 30993 | 1.354 [1.032,1.558] O=1703 E=1257 p=0.0368 nights=34
+i | asteroid_now | umbra_42164 | 364997 | 1.389 [1.307,1.468] O=27368 E=19699 p=0.0000 nights=34
+i | asteroid_now | dfs_42164 | 364997 | 1.352 [1.265,1.435] O=16216 E=11994 p=0.0000 nights=34
+i | asteroid_now | umbra_26371 | 364997 | 1.320 [1.250,1.392] O=52820 E=40017 p=0.0000 nights=34
+i | asteroid_now | umbra_16371 | 364997 | 1.213 [1.145,1.286] O=99107 E=81703 p=0.0000 nights=34
+i | asteroid_now | placebo_p30_umbra_42164 | 364997 | 1.105 [1.050,1.159] O=19196 E=17367 p=0.0004 nights=34
+i | asteroid_now | placebo_m30_umbra_42164 | 364997 | 0.954 [0.853,1.060] O=17891 E=18761 p=0.4158 nights=34
+i | star | umbra_42164 | 757 | 0.588 [0.000,1.072] O=4 E=7 p=0.0808 nights=34
+i | star | dfs_42164 | 757 | 0.489 [0.000,1.247] O=2 E=4 p=0.1298 nights=34
+i | star | umbra_26371 | 757 | 0.827 [0.226,1.252] O=13 E=16 p=0.4598 nights=34
+i | star | umbra_16371 | 757 | 0.907 [0.597,1.111] O=37 E=41 p=0.4024 nights=34
+i | star | placebo_p30_umbra_42164 | 757 | 1.384 [0.739,2.210] O=9 E=7 p=0.2524 nights=34
+i | star | placebo_m30_umbra_42164 | 757 | 1.432 [0.551,2.092] O=12 E=8 p=0.3372 nights=34
+--- i band by year (umbra)
+2025 images 7380 flashes 746 0.667 [0.347,1.238] O=6 E=9 p=0.5521 nights=5
+2026 images 128916 flashes 30247 0.559 [0.358,0.753] O=670 E=1199 p=0.0002 nights=29
+--- g+r by year (umbra)
+2018 1.523 [0.000,2.522] O=4 E=3 p=0.3159 nights=21
+2019 1.176 [0.606,1.335] O=123 E=105 p=0.6286 nights=35
+2020 0.877 [0.698,1.463] O=217 E=247 p=0.4844 nights=32
+2021 1.027 [0.852,1.277] O=189 E=184 p=0.7496 nights=25
+2022 0.960 [0.640,1.151] O=262 E=273 p=0.7482 nights=26
+2023 0.649 [0.321,1.150] O=26 E=40 p=0.1470 nights=22
+2024 1.938 [1.187,2.275] O=131 E=68 p=0.0024 nights=27
+2025 1.016 [0.614,1.275] O=198 E=195 p=0.9550 nights=28
+2026 0.617 [0.440,0.848] O=171 E=277 p=0.0024 nights=33
+i unexpl per image in-umbra images 0.17322432294328052 outside 0.22899638923720747 n_in_images 3914 maglim in/out 20.027399 20.057501
+g+r unexpl per image in-umbra images 0.032066564943734506 outside 0.06805965886220498 n_in_images 41944 maglim in/out 20.2073 20.278601
+       night      O           E           d
+10  20260318   54.0  199.097557 -145.097557
+9   20260315   47.0  189.604369 -142.604369
+6   20260224  299.0  403.251659 -104.251659
+8   20260313   11.0   74.970383  -63.970383
+30  20260913   37.0   57.591888  -20.591888
+5   20260223   51.0   66.295752  -15.295752
+33  20261015    1.0   12.070974  -11.070974
+14  20260511    5.0   12.597195   -7.597195
+i nights 34 with E>=5: 19 of those O<E: 16

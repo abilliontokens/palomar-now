@@ -211,7 +211,7 @@ def label_night(night: str) -> dict:
             exptime_s = float(np.nanmedian(exptimes)) if np.isfinite(exptimes).any() else 30.0
             if not np.isfinite(exptime_s) or exptime_s <= 0:
                 exptime_s = 30.0
-            jd_start_s = float(jd_start) + float(_G.get("shift_hours", 0.0)) / 86400.0
+            jd_start_s = float(jd_start) + float(_G.get("shift_hours", 0.0)) / 24.0
             jd_mid = jd_start_s + exptime_s / 2.0 / 86400.0
             try:
                 matcher = _matcher(jd_mid)
@@ -291,10 +291,18 @@ def main(argv=None) -> int:
     print(f"C2 neighbour pass over {len(paths)} files"
           + ("" if args.open_main else " (tuning only: C2 INCOMPLETE)"), flush=True)
     neigh = cuts.neighbour_counts_for_files(paths)
-    neigh_dict = neigh.to_dict()
-
+    # Per-night neighbour subsets (see _label_night_entry): parent keeps the
+    # full counts Series; workers receive only their night's candids.
+    import pyarrow.parquet as _pq
+    def _subset(night):
+        f = alerts / night / "oneoff.parquet"
+        if not f.exists():
+            return {}
+        cand = _pq.read_table(f, columns=["candid"]).column(0).to_pylist()
+        return neigh.reindex(cand).dropna().to_dict()
     todo = [n for n in primary
             if args.overwrite or not (out_dir / f"{n}.parquet").exists()]
+    tasks = [(n, _subset(n)) for n in todo]
     print(f"nights to label: {len(todo)} of {len(primary)}", flush=True)
     if not todo:
         return 0
@@ -306,8 +314,8 @@ def main(argv=None) -> int:
     t0 = time.time()
     with ctx.Pool(processes=max(1, args.workers), maxtasksperchild=4,
                   initializer=_init_worker,
-                  initargs=(str(root), neigh_dict, tle_dir, str(out_dir), bool(args.overwrite), float(args.shift_hours))) as pool:
-        for res in pool.imap_unordered(_label_night_entry, todo):
+                  initargs=(str(root), {}, tle_dir, str(out_dir), bool(args.overwrite), float(args.shift_hours))) as pool:
+        for res in pool.imap_unordered(_label_night_entry, tasks):
             results.append(res)
             print(res, flush=True)
     tot_s = sum(r.get("survivors", 0) for r in results)
@@ -318,7 +326,15 @@ def main(argv=None) -> int:
     return 0
 
 
-def _label_night_entry(night: str) -> dict:
+def _label_night_entry(arg) -> dict:
+    # arg is (night, per-night neighbour-count subset) built in main();
+    # passing the full-survey dict to every worker COW-copies several GB
+    # per worker and blows the systemd scope cap. Subsets are ~1e4 entries.
+    if isinstance(arg, tuple):
+        night, subset = arg
+        _G["neigh"] = subset
+    else:
+        night = arg
     return label_night(night)
 
 
