@@ -5,7 +5,9 @@ present) -> cuts C1-C7 survivors + group labels (cuts.py) -> image
 coverage (coverage.py, IRSA joined to alert pids) -> R = O/E with
 night-bootstrap CI per group x region x strata variant
 (shadow_stat.py). Writes ``results/<tag>_shadow.csv``,
-``results/<tag>_cutflow.csv`` and ``results/<tag>_summary.json``.
+``results/<tag>_cutflow.csv`` and ``results/<tag>_summary.json``; with
+``--write-flashes`` also ``results/<tag>_flashes.parquet`` (one row per
+unexplained survivor, see :func:`flash_table`; input of ``dossier.select_q3``).
 
 Groups: all survivors, asteroid, star, train, unexplained, excl_ast_star,
 satellite (and sat_LEO/MEO/GEO), the current-catalogue asteroid groups
@@ -209,7 +211,10 @@ def _jd_mid_lookup(flashes: pd.DataFrame, images_cov: pd.DataFrame) -> pd.Series
 
 
 def prepare_flashes(flashes: pd.DataFrame, images_cov: pd.DataFrame) -> pd.DataFrame:
-    """Attach image night/strata (union cols) and in_<region> flags once."""
+    """Attach image night/strata (union cols), in_<region> flags, the
+    geocentric angle from the anti-solar axis at 42,164 km and the
+    geocentric umbra half-angle (``dfs_margin_deg`` = edge - angle: positive
+    inside the umbra, >= 2 inside the DFS) once."""
     out = flashes.copy()
     out["jd_mid"] = _jd_mid_lookup(out, images_cov)
     membership = cov.classify_sightlines(
@@ -217,8 +222,61 @@ def prepare_flashes(flashes: pd.DataFrame, images_cov: pd.DataFrame) -> pd.DataF
     )
     for r in FLASH_REGIONS:
         out[f"in_{r}"] = membership[r]
+    out["ang_geocentric_deg"] = membership["ang_geocentric_deg"]
+    out["reachable"] = membership["reachable"]
+    with np.errstate(invalid="ignore"):
+        _unit, sun_dist, _eps = cov._sun_of_date(out["jd_mid"].to_numpy(dtype=float))
+        out["umbra_edge_deg"] = cov._umbra_edge_half_angle_deg(cov.PRIMARY_RADIUS_KM, sun_dist)
+    out["dfs_margin_deg"] = out["umbra_edge_deg"] - out["ang_geocentric_deg"]
     prepared = ss.attach_flash_strata(out, images_cov, REGIONS[0], stratum_cols=UNION_STRATA)
     return prepared
+
+
+FLASH_BAND = {1: "g", 2: "r", 3: "i"}
+FLASH_ID_COLS = ["candid", "objectId", "night", "night_stat", "pid", "fid", "band", "ra", "dec", "jd",
+                 "jd_mid", "magpsf", "group"]
+FLASH_GEOM_COLS = ["ang_geocentric_deg", "umbra_edge_deg", "dfs_margin_deg", "reachable"]
+
+
+def flash_table(prepared: pd.DataFrame) -> pd.DataFrame:
+    """Flash-level output (``--write-flashes``): one row per ``unexplained``
+    C1-C7 survivor (the Q3 population; the other groups are not written, which
+    keeps the main-sample run inside its memory cap).
+
+    ``night`` is the UW tarball night (the key of the blind split and of
+    ``data/alerts/<night>``); ``night_stat`` is the image's UTC mid-exposure
+    date used as the statistic's night stratum. ``in_<region>`` flags cover
+    every shadow region and placebo of the calibration; ``dfs_margin_deg`` is
+    the geocentric angle inside the umbra edge (DFS: >= 2). ``mover_*`` come
+    from movers.label_movers.
+    """
+    out = prepared.copy()
+    out["night_stat"] = out["night"]
+    out["night"] = out["night_tarball"] if "night_tarball" in out.columns else out["night"].astype(str)
+    out["band"] = out["fid"].map(FLASH_BAND).fillna("?")
+    region_cols = [f"in_{r}" for r in FLASH_REGIONS]
+    mover_cols = [c for c in out.columns if c.startswith("mover_")]
+    label_cols = [c for c in ("sat_class", "satellite_match", "asteroid_now", "asteroid_alert", "is_train",
+                              "ssdistnr", "distpsnr1", "sgscore1", "neargaia", "ecl_band", "gal_band", "maglimit")
+                  if c in out.columns]
+    cols = [c for c in FLASH_ID_COLS if c in out.columns] + label_cols + FLASH_GEOM_COLS + region_cols + mover_cols
+    out = out[cols].copy()
+    if "mover_label" in out.columns:
+        out["mover_label"] = out["mover_label"].fillna("")
+    if "mover_partner_candids" in out.columns:
+        out["mover_partner_candids"] = out["mover_partner_candids"].fillna("")
+    return out
+
+
+def mover_labels_for_night(survivors: pd.DataFrame, loose_pool: pd.DataFrame) -> pd.DataFrame:
+    """candid + ``mover_*`` for the night's unexplained survivors (partners =
+    the night's loose one-off pool, as in docs/movers.md)."""
+    import movers
+
+    cols = ["candid", "ra", "dec", "jd", "magpsf", "pid"]
+    target = survivors.loc[survivors["group"] == "unexplained", cols]
+    lab = movers.label_movers(target, partners=loose_pool[cols])
+    return lab[["candid", *(c for c in lab.columns if c.startswith("mover_"))]]
 
 
 def _mag_keys(frame: pd.DataFrame, variant: str) -> list:
@@ -461,6 +519,10 @@ def main(argv=None) -> int:
     ap.add_argument("--no-calibration", action="store_true", help="skip the placebo calibration")
     ap.add_argument("--allow-unlabelled", action="store_true",
                     help="run even if some nights lack satellite or asteroid label files")
+    ap.add_argument("--write-flashes", action="store_true",
+                    help="also write results/<tag>_flashes.parquet: one row per unexplained survivor with band, "
+                         "night, position, in_<region> flags, geocentric angle and mover labels "
+                         "(input of dossier.select_q3)")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -499,7 +561,7 @@ def main(argv=None) -> int:
 
     satinfo = {"nights_with_labels": 0, "matched_raw": 0}
     astinfo = {"nights_with_labels": 0, "matched_raw": 0}
-    surv_parts, sample_parts, flows = [], [], []
+    surv_parts, sample_parts, flows, mover_parts = [], [], [], []
     for n in primary:
         d = alerts / n
         irsa = cuts._irsa_for_night(root, n)
@@ -526,6 +588,8 @@ def main(argv=None) -> int:
             train_frame = df.assign(_c1=cuts._c1_mask(df)).loc[lambda x: x["_c1"]].drop(columns=["_c1"])
             survivors = cuts.label_groups(survivors, train_frame=train_frame)
             keep = [c for c in ("pid", "candid", "ra", "dec", "jd", "fid", "group", "ssdistnr", "magpsf", "sat_class", "asteroid_now", "asteroid_alert", "is_train", "satellite_match", "distpsnr1", "sgscore1", "neargaia") if c in survivors.columns]
+            if args.write_flashes:
+                mover_parts.append(mover_labels_for_night(survivors, df).assign(night_tarball=n))
             surv_parts.append(survivors[keep])
         if (d / "sample.parquet").exists():
             s = pq.read_table(d / "sample.parquet", columns=["pid", "ra", "dec", "fid", "magpsf"]).to_pandas()
@@ -538,6 +602,14 @@ def main(argv=None) -> int:
         columns=["pid", "ra", "dec", "fid"])
     survivors_prep = prepare_flashes(survivors, images_cov)
     sample_prep = prepare_flashes(sample, images_cov)
+    if args.write_flashes:
+        (root / "results").mkdir(parents=True, exist_ok=True)
+        flash_path = root / "results" / f"{args.tag}_flashes.parquet"
+        unexplained = survivors_prep[survivors_prep["group"] == "unexplained"]
+        if mover_parts:  # carries night_tarball, the key of the blind split
+            unexplained = unexplained.merge(pd.concat(mover_parts, ignore_index=True), on="candid", how="left")
+        flash_table(unexplained).to_parquet(flash_path, index=False)
+        print(f"flashes: wrote {flash_path} rows={len(unexplained)}", flush=True)
 
     groups: dict[str, pd.DataFrame] = {
         "all": survivors_prep,
