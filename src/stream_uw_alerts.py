@@ -1,7 +1,8 @@
 """Stream ZTF public alert tarballs from UW, filter in memory, keep derived tables only.
 
-Raw tarballs are never written to disk: `curl | gzip -dc` feeds a tar stream and every alert is
-parsed on the fly. Per night, under data/alerts/<YYYYMMDD>/:
+Raw tarballs are never written to disk: the file is read in 32 MB HTTP range requests (a dropped
+connection resumes from the same byte), decompressed in memory and read as a tar stream, and every
+alert is parsed on the fly. Per night, under data/alerts/<YYYYMMDD>/:
 
 - oneoff.parquet  all candidate fields for positive alerts with ndethist <= 2 (loose pre-filter;
                   the frozen cuts of preregistration.md are applied later, in Phase 4)
@@ -27,8 +28,9 @@ import logging
 import multiprocessing as mp
 import os
 import re
-import subprocess
+import queue
 import tarfile
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -57,6 +59,125 @@ def list_nights() -> list[str]:
     r = requests.get(BASE_URL, headers={"User-Agent": UA}, timeout=120)
     r.raise_for_status()
     return sorted(set(NIGHT_RE.findall(r.text)))
+
+
+class RangeReader(io.RawIOBase):
+    """Reads a remote file sequentially in CHUNK-byte HTTP range requests. A dropped or short
+    chunk is re-requested from the same offset, so a connection drop late in an 18 GB night
+    costs one chunk instead of the whole night. A background thread fetches up to PREFETCH chunks
+    ahead, so downloading overlaps parsing; at most (PREFETCH + 1) x CHUNK bytes are in memory."""
+
+    CHUNK = 32 * 1024**2
+    PREFETCH = 2
+    RETRIES = 8
+
+    def __init__(self, url: str, session: requests.Session):
+        self.url, self.s = url, session
+        r = self.s.head(url, timeout=120, allow_redirects=True)
+        r.raise_for_status()
+        self.size = int(r.headers["Content-Length"])
+        self.pos = 0
+        self.buf = memoryview(b"")
+        self.reconnects = 0
+        self.queue: queue.Queue = queue.Queue(maxsize=self.PREFETCH)
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._producer, daemon=True)
+        self.thread.start()
+
+    def readable(self) -> bool:
+        return True
+
+    def _fetch(self, start: int) -> bytes:
+        end = min(start + self.CHUNK, self.size) - 1
+        for attempt in range(self.RETRIES):
+            try:
+                r = self.s.get(self.url, headers={"Range": f"bytes={start}-{end}"}, timeout=300)
+                r.raise_for_status()
+                data = r.content
+                if r.status_code == 206 and len(data) == end - start + 1:
+                    return data
+                if r.status_code == 200 and start == 0 and len(data) == self.size:
+                    return data  # server ignored Range on a small file
+                raise IOError(f"range {start}-{end}: status {r.status_code}, {len(data)} bytes")
+            except (requests.RequestException, IOError) as e:
+                self.reconnects += 1
+                log.warning("%s bytes %d-%d attempt %d: %r", self.url.rsplit("/", 1)[-1], start, end,
+                            attempt + 1, e)
+                if self.stop.wait(min(300, 10 * 2**attempt)):
+                    break
+        raise IOError(f"{self.url}: range {start}-{end} failed")
+
+    def _producer(self) -> None:
+        start = 0
+        try:
+            while start < self.size and not self.stop.is_set():
+                data = self._fetch(start)
+                start += len(data)
+                while not self.stop.is_set():
+                    try:
+                        self.queue.put(data, timeout=1)
+                        break
+                    except queue.Full:
+                        pass
+        except Exception as e:  # handed to the reader, which raises it
+            self.queue.put(e)
+
+    def readinto(self, b) -> int:
+        if not self.buf:
+            if self.pos >= self.size:
+                return 0
+            item = self.queue.get()
+            if isinstance(item, Exception):
+                raise item
+            self.buf = memoryview(item)
+        n = min(len(b), len(self.buf))
+        b[:n] = self.buf[:n]
+        self.buf = self.buf[n:]
+        self.pos += n
+        return n
+
+    def close(self) -> None:
+        self.stop.set()
+        super().close()
+
+
+class Gunzip(io.RawIOBase):
+    """Decompresses a (possibly multi-member) gzip stream; input without the gzip magic is
+    passed through unchanged (some zero-alert nights are a bare 1,024-byte empty tar named
+    .tar.gz). A gzip stream that ends early raises, so a damaged download never counts as done."""
+
+    def __init__(self, raw: io.RawIOBase):
+        self.raw = raw
+        head = raw.read(2) or b""
+        self.gz = head == b"\x1f\x8b"
+        self.d = zlib.decompressobj(31) if self.gz else None
+        self.pending = self.d.decompress(head) if self.gz else head
+        self.done = False
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, b) -> int:
+        while not self.pending and not self.done:
+            data = self.raw.read(1 << 20)
+            if not data:
+                if self.gz and not self.d.eof:
+                    raise IOError("gzip stream ended early")
+                self.done = True
+                break
+            if not self.gz:
+                self.pending = data
+                continue
+            out = self.d.decompress(data)
+            while self.d.eof and self.d.unused_data:  # next gzip member
+                rest = self.d.unused_data
+                self.d = zlib.decompressobj(31)
+                out += self.d.decompress(rest)
+            self.pending = out
+        n = min(len(b), len(self.pending))
+        b[:n] = self.pending[:n]
+        self.pending = self.pending[n:]
+        return n
 
 
 def in_sample(candid: int) -> bool:
@@ -151,18 +272,18 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     oneoff, sample, pids = RowBuffer(), RowBuffer(), {}
     n_alerts = 0
     dec = AlertDecoder()
-    # `gzip -f` passes non-gzip input through unchanged: some zero-alert nights (e.g. Feb 2021)
-    # are published as a bare 1,024-byte empty tar under the .tar.gz name.
-    proc = subprocess.Popen(f"set -o pipefail; curl -sS --fail -A '{UA}' '{url}' | gzip -dcf", shell=True,
-                            stdout=subprocess.PIPE, executable="/bin/bash")
+    session = requests.Session()
+    session.headers["User-Agent"] = UA
+    source = RangeReader(url, session)
+    stream = io.BufferedReader(Gunzip(source), 1 << 20)
     tar = None
     truncated = False
     try:
         try:
-            tar = tarfile.open(fileobj=proc.stdout, mode="r|")
+            tar = tarfile.open(fileobj=stream, mode="r|")
         except tarfile.ReadError as e:
             # Nights with no public alerts are published as empty tarballs: a finished,
-            # zero-alert night (curl's exit status below still catches a failed download).
+            # zero-alert night.
             if "empty file" not in str(e):
                 raise
         members = iter(tar or ())
@@ -174,7 +295,7 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
             except tarfile.ReadError as e:
                 # Some UW tarballs hold a cut-off tar archive inside a complete gzip stream.
                 # Alerts before the cut are intact; the night is flagged and excluded from the
-                # primary analysis. If the download itself failed, curl's exit status raises below.
+                # primary analysis. The download itself is complete (RangeReader read every byte).
                 if "unexpected end of data" not in str(e):
                     raise
                 truncated = True
@@ -212,16 +333,16 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
                     sample.append(row)
             if limit_alerts and n_alerts >= limit_alerts:
                 break
+        if not limit_alerts:
+            while stream.read(1 << 20):  # tar padding after the end-of-archive marker
+                pass
     finally:
         if tar is not None:
             tar.close()
-        if limit_alerts:
-            proc.kill()
-        proc.stdout.close()
-        rc = proc.wait()
-    # `--fail` plus pipefail semantics: a truncated or failed download must not count as done.
-    if not limit_alerts and rc != 0:
-        raise RuntimeError(f"curl|gzip exited {rc}")
+        source.close()
+        session.close()
+    if not limit_alerts and source.pos != source.size:
+        raise RuntimeError(f"read {source.pos} of {source.size} bytes")
     oneoff.write(out / "oneoff.parquet")
     sample.write(out / "sample.parquet")
     pid_rows = RowBuffer()
