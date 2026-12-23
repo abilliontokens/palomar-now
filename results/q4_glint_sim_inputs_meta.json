@@ -1,0 +1,11 @@
+{
+  "primary_nights": 255,
+  "skipped": {
+    "truncated": 9,
+    "no_irsa": 0,
+    "no_pids": 78
+  },
+  "n_survivors": 4527468,
+  "n_flashes": 45590,
+  "seconds": 1062.0
+}

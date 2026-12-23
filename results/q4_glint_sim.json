@@ -1,0 +1,71 @@
+{
+  "assumptions": {
+    "plate_exposure_s": 3000.0,
+    "plate_area_deg2": 43.5,
+    "plate_limit_mag": 20.0,
+    "plate_fwhm_arcsec": 3.0,
+    "plate_pixel_arcsec": 1.6991184000000001,
+    "plate_band_offset": 0.0,
+    "sky_mag_arcsec2": 21.0,
+    "trail_aperture_fwhm": 2.0,
+    "durations_s": {
+      "LEO": [
+        0.0001,
+        0.01,
+        "log"
+      ],
+      "MEO": [
+        0.0001,
+        0.01,
+        "log"
+      ],
+      "GEO": [
+        0.1,
+        0.3,
+        "uniform"
+      ],
+      "TRAIN_UNMATCHED": [
+        0.0001,
+        0.01,
+        "log"
+      ]
+    },
+    "omega_pool": {
+      "LEO": "LEO",
+      "MEO": "MEO",
+      "GEO": "GEO",
+      "TRAIN_UNMATCHED": "GEO"
+    },
+    "alert_recall": 0.917,
+    "completeness_cuts": 0.5394217662673075,
+    "completeness_total": 0.49464975966712105,
+    "star_elongation_e0": 1.1185,
+    "ztf_median_seeing_arcsec": 2.1037
+  },
+  "inputs": {
+    "n_flashes": 45590,
+    "n_images": 3764533,
+    "n_nights": 248,
+    "ztf_area_time_deg2_s": 85579245.75482066
+  },
+  "baseline": {
+    "population": "modern-like (ZTF tuning nights)",
+    "era": "2018-2026 (all tuning nights)",
+    "class": "ALL",
+    "n_ztf_flashes": 45590.0,
+    "n_ztf_images": 3764533.0,
+    "flashes_per_image": 0.012110399882269593,
+    "events_per_plate_at_ztf_depth": 194.0277237684772,
+    "n_flashes_above_plate_limit": 267.0,
+    "N_detected_per_plate": 0.9372629589221947,
+    "N_detected_p16": 0.828509761596153,
+    "N_detected_p84": 1.0445327026286022,
+    "N_point_per_plate": 0.8543263655244533,
+    "N_trailed_per_plate": 0.0829365933977414,
+    "vasco_per_plate": 169.88188976377953,
+    "vasco_over_predicted": 181.25317782656765
+  },
+  "plates_total_detected": 599.3423713561428,
+  "vasco_total": 107875,
+  "seconds": 5.4
+}

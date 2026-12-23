@@ -1,0 +1,9 @@
+quantity,value,lo,hi,n
+"observed fraction: train pool, C5 window",0.920279,0.918708,0.921821,30293
+"observed fraction: train pool, fwhm_ratio <= 1.6",0.928267,0.92677,0.929736,30293
+"observed fraction: train pool, elong <= 1.5",1,0.999967,1,30293
+"observed fraction: star flashes, C5 window (noise floor)",1,0.999944,1,17907
+observed fraction: train members that survive C1-C7,0.462921,,,32485
+"model P(trail passes C5): LEO omega, K&P 0.1-10 ms",0.693401,,,30298
+"model P(trail passes C5): MEO omega, K&P 0.1-10 ms",0.992177,,,30298
+"model P(trail passes C5): GEO omega, Nir 0.1-0.3 s",0.561712,,,30298

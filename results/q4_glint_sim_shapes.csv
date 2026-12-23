@@ -1,0 +1,23 @@
+population,n,fwhm_ratio_q16,fwhm_ratio_q50,fwhm_ratio_q84,elong_q16,elong_q50,elong_q84,frac_elong_le_1.5
+ZTF satellite-matched LEO (after C1-C7),26557,1.0059,1.1589,1.3553,1.0396,1.0903,1.1786,1
+ZTF satellite-matched MEO (after C1-C7),4109,1.01831,1.2177,1.43537,1.0565,1.1364,1.25699,1
+ZTF satellite-matched GEO (after C1-C7),6068,0.981272,1.1981,1.44436,1.0523,1.1177,1.22313,1
+ZTF train members (after C1-C7),15038,0.9863,1.19165,1.4039,1.0539,1.11535,1.1956,1
+ZTF train pool before C3-C7 (Fink tracklet members),32485,0.9886,1.2077,1.463,1.0552,1.1173,1.1983,1
+ZTF star-labelled flashes (point-source reference),17907,0.8839,1.1094,1.326,1.0501,1.1185,1.2459,1
+ZTF unexplained flashes (2% sample),5582,0.836692,1.07405,1.3386,1.0782,1.1689,1.3027,1
+ZTF asteroid flashes (0.5% sample),20927,1.0171,1.1601,1.3465,1.0378,1.0861,1.16728,1
+model LEO: all glint events (parent),400000,1.00224,1.0483,1.55273,1.00208,1.04687,1.79555,0.77894
+model LEO: plate-detected events,791,1.00179,1.02658,1.34105,1.00166,1.02525,1.42565,0.855879
+model MEO: all glint events (parent),400000,1,1.00007,1.0024,1,1.00007,1.00222,0.989692
+model MEO: plate-detected events,2099,1,1.00005,1.00173,1,1.00005,1.0016,0.997141
+model GEO: all glint events (parent),400000,1.09335,1.19028,1.29744,1.09464,1.21055,1.35916,0.969463
+model GEO: plate-detected events,1522,1.08877,1.17882,1.28165,1.08961,1.19593,1.33594,1
+model TRAIN_UNMATCHED: all glint events (parent),400000,1,1.00001,1.0002,1,1.00001,1.00019,0.952865
+model TRAIN_UNMATCHED: plate-detected events,263,1,1.00001,1.00008,1,1.00001,1.00008,0.992395
+POSS-I observed: SUPERVIKTIG psf_ratio,261,0.6,0.8165,1.0161,,,,
+POSS-I observed: SUPERVIKTIG elongation,319,,,,1.2916,2.0594,4.2996,0.2571
+POSS-I observed: red-FITS a/b (all),107848,,,,1.0774,1.2115,1.5353,0.818
+POSS-I observed: red-FITS a/b (red_fits_snr>=15),28838,,,,1.0862,1.2702,1.6522,0.7315
+POSS-I observed: red-FITS FWHM arcsec (all),107848,,,,,,,
+POSS-I observed: red-FITS FWHM arcsec (red_fits_snr>=15),28838,,,,,,,

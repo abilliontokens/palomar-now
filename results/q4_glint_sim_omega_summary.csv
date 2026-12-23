@@ -1,0 +1,6 @@
+sample,n,omega_q16,omega_q50,omega_q84,median_altitude_km,median_range_km
+LEO matched flashes (SGP4),400,773.843,1339.15,1978.1,784.856,1025.1
+MEO matched flashes (SGP4),400,16.8727,34.4425,164.619,18142.6,19266.1
+GEO matched flashes (SGP4),400,14.5248,14.901,15.1419,35999.8,38272.6
+"trains with a catalogued-object match (extent/exptime, lower bound)",997,10.4203,13.488,15.7613,,
+"trains without a match (extent/exptime, lower bound)",2164,9.71088,15.342,403.647,,
