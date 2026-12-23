@@ -151,7 +151,9 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     oneoff, sample, pids = RowBuffer(), RowBuffer(), {}
     n_alerts = 0
     dec = AlertDecoder()
-    proc = subprocess.Popen(f"set -o pipefail; curl -sS --fail -A '{UA}' '{url}' | gzip -dc", shell=True,
+    # `gzip -f` passes non-gzip input through unchanged: some zero-alert nights (e.g. Feb 2021)
+    # are published as a bare 1,024-byte empty tar under the .tar.gz name.
+    proc = subprocess.Popen(f"set -o pipefail; curl -sS --fail -A '{UA}' '{url}' | gzip -dcf", shell=True,
                             stdout=subprocess.PIPE, executable="/bin/bash")
     tar = None
     truncated = False
