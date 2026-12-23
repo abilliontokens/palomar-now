@@ -116,3 +116,6 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - Detection requires both the test against 1 and the test against the placebo mean to pass 3σ with the same sign.
   - Tuning-night value: R = 0.949 [0.82, 1.09], p = 0.67 and 0.23. No deficit.
 - **Post-freeze labelling:** `pn-labels` (12 GB cap) labels all finished nights. It counted 902 nights ready, 34 truncated, and 278 without a pids table yet.
+- **Failed nights, 2026-12-23.**
+  - 20210217–20210220 failed four times each, and UW still answers normally, so this is not a block. These nights are published as 1,024 zero bytes (an uncompressed empty tar) under the `.tar.gz` name, and `gzip -dc` rejected them. Fixed with `gzip -dcf`; the alert job was restarted and retries every night without `done.json`.
+  - Occasional `curl: (18) transfer closed` and `(56) connection timed out` on multi-GB nights are UW dropping long transfers. They are retried.
