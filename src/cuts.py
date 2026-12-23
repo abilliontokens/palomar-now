@@ -17,9 +17,11 @@ C6 ``distnr``/``magnr`` locus; docs/plan.md section 4 rule 6 (count every cut).
 """
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Mapping, Optional, Sequence
+from pathlib import Path
+from typing import Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -85,9 +87,13 @@ def _isdiffpos_ok(s: pd.Series) -> pd.Series:
 # *all* oneoff rows of *all* nights as the neighbour population: positive
 # alerts with ndethist <= 2, so that a position with an ndethist==2 alert
 # counts as a repeat (preregistration C2), even though C1 itself requires
-# ndethist == 1.  Note the tuning-night run supplies tuning nights only, so
-# its isolation counts are incomplete (a tuning candidate could still repeat
-# on an unopened main-sample night); that is stated wherever they are used.
+# ndethist == 1.
+#
+# The full-survey pass is run once by build_c2.py, which writes one table per
+# night (data/c2/<night>.parquet); the label/shadow runners read only their own
+# night through :class:`C2Table`, so no process ever holds the survey's counts.
+# :func:`neighbour_counts_for_files` is the small-input in-process variant (a
+# handful of nights: tests, tuning scripts).
 
 
 def _unit_vectors(ra_deg: np.ndarray, dec_deg: np.ndarray) -> np.ndarray:
@@ -95,6 +101,56 @@ def _unit_vectors(ra_deg: np.ndarray, dec_deg: np.ndarray) -> np.ndarray:
     dec = np.deg2rad(dec_deg)
     cosdec = np.cos(dec)
     return np.column_stack([cosdec * np.cos(ra), cosdec * np.sin(ra), np.sin(dec)])
+
+
+def iter_neighbour_bands(
+    band_chunks: Callable[[float, float], Iterable[tuple]],
+    radius_arcsec: float = 1.5,
+    band_deg: float = 5.0,
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Stream neighbour counts one declination band at a time.
+
+    ``band_chunks(lo, hi)`` is called once per band with the declination
+    window ``[lo, hi)`` (band plus a one-radius halo) and returns an iterable
+    of ``(key, ra, dec)`` array triples (degrees) that together contain every
+    row of that window (extra rows are dropped here).  ``key`` is any 1-D
+    array identifying the rows.  Yields ``(key, count)`` for every band that
+    holds rows: the rows whose declination lies in the band -- each row falls
+    in exactly one band -- with ``count`` the number of *other* rows within
+    ``radius_arcsec`` (any time), NaN where ``ra`` is not finite (isolation
+    cannot be proven; C2 then fails them).  Rows with a non-finite
+    declination fall in no band and are never yielded.  Peak memory is one
+    band's rows (a 5-degree band is a few percent of the sky).
+    """
+    from scipy.spatial import cKDTree
+
+    chord = 2.0 * np.sin(np.deg2rad(radius_arcsec / 3600.0) / 2.0)
+    halo_deg = radius_arcsec / 3600.0
+    for lo in np.arange(-90.0, 90.0, band_deg):
+        hi = min(lo + band_deg, 90.0)
+        wlo, whi = lo - halo_deg, hi + halo_deg
+        keys, ras, decs = [], [], []
+        for key, ra, dec in band_chunks(wlo, whi):
+            keep = (dec >= wlo) & (dec < whi)  # NaN dec: False
+            if keep.any():
+                keys.append(np.asarray(key)[keep])
+                ras.append(ra[keep])
+                decs.append(dec[keep])
+        if not keys:
+            continue
+        key, ra, dec = np.concatenate(keys), np.concatenate(ras), np.concatenate(decs)
+        del keys, ras, decs
+        core = (dec >= lo) & (dec < hi if hi < 90.0 else dec <= hi)
+        if not core.any():
+            continue
+        finite = np.isfinite(ra)  # dec is finite: it passed the window test
+        xyz = _unit_vectors(ra[finite], dec[finite])
+        tree = cKDTree(xyz)
+        # Every queried row is in the tree, so it counts itself once.
+        n_incl_self = tree.query_ball_point(xyz[core[finite]], r=chord, return_length=True)
+        counts = np.full(len(key), np.nan)
+        counts[core & finite] = n_incl_self - 1
+        yield key[core], counts[core]
 
 
 def neighbour_counts_from_chunks(
@@ -108,54 +164,27 @@ def neighbour_counts_from_chunks(
     fresh iterable of frames with columns ``candid``, ``ra``, ``dec`` (degrees)
     -- e.g. one frame per night read from parquet.  Passing a plain iterable
     of frames also works (it is re-iterated per band).  Returns a Series
-    indexed by candid.  Rows with non-finite positions get NaN (isolation
-    cannot be proven for them; C2 then fails them).
+    indexed by candid -- it holds one entry per row, so use it only for
+    inputs of a few nights; the survey is counted by build_c2.py.  Rows with
+    non-finite positions get NaN (isolation cannot be proven for them; C2
+    then fails them).
     """
-    from scipy.spatial import cKDTree
-
     if callable(chunk_factory):
         make_chunks = chunk_factory
     else:
         frames = list(chunk_factory)
         make_chunks = lambda: iter(frames)  # noqa: E731
 
-    chord = 2.0 * np.sin(np.deg2rad(radius_arcsec / 3600.0) / 2.0)
-    halo_deg = radius_arcsec / 3600.0
-    counts: dict = {}
-    for lo in np.arange(-90.0, 90.0, band_deg):
-        hi = min(lo + band_deg, 90.0)
-        ras, decs, cands = [], [], []
+    def band_chunks(lo: float, hi: float):
         for chunk in make_chunks():
-            if len(chunk) == 0:
-                continue
-            dec = pd.to_numeric(chunk["dec"], errors="coerce").to_numpy(float)
-            keep = (dec >= lo - halo_deg) & (dec < hi + halo_deg)
-            if not keep.any():
-                continue
-            ras.append(pd.to_numeric(chunk["ra"], errors="coerce").to_numpy(float)[keep])
-            decs.append(dec[keep])
-            cands.append(chunk["candid"].to_numpy()[keep])
-        if not cands:
-            continue
-        ra = np.concatenate(ras)
-        dec = np.concatenate(decs)
-        cand = np.concatenate(cands)
-        finite = np.isfinite(ra) & np.isfinite(dec)
-        core = finite & (dec >= lo) & (dec < hi if hi < 90.0 else dec <= hi)
-        if core.any():
-            xyz = _unit_vectors(ra[finite], dec[finite])
-            tree = cKDTree(xyz)
-            finite_idx = np.flatnonzero(finite)
-            core_pos = np.flatnonzero(core)
-            # Map each core row to its position among finite rows for self-id.
-            pos_of = -np.ones(len(ra), dtype=int)
-            pos_of[finite_idx] = np.arange(len(finite_idx))
-            neigh = tree.query_ball_point(xyz[pos_of[core_pos]], r=chord)
-            for row, nbrs in zip(core_pos, neigh):
-                others = [j for j in nbrs if j != pos_of[row]]
-                counts[cand[row]] = len(others)
-        for c in cand[~finite]:
-            counts.setdefault(c, np.nan)
+            if len(chunk):
+                yield (chunk["candid"].to_numpy(),
+                       pd.to_numeric(chunk["ra"], errors="coerce").to_numpy(float),
+                       pd.to_numeric(chunk["dec"], errors="coerce").to_numpy(float))
+
+    counts: dict = {}
+    for key, cnt in iter_neighbour_bands(band_chunks, radius_arcsec, band_deg):
+        counts.update(zip(key.tolist(), cnt.tolist()))
     return pd.Series(counts, name="neighbour_count", dtype=float)
 
 
@@ -183,6 +212,55 @@ def neighbour_counts_for_files(paths: Sequence, radius_arcsec: float = 1.5,
                 yield pq.read_table(p, columns=["candid", "ra", "dec"]).to_pandas()
 
     return neighbour_counts_from_chunks(factory, radius_arcsec=radius_arcsec, **kw)
+
+
+C2_MANIFEST = "_manifest.json"
+
+
+def c2_dir(root) -> Path:
+    return Path(root) / "data" / "c2"
+
+
+class C2Table:
+    """Per-night C2 neighbour counts written by build_c2.py (``data/c2``).
+
+    Loads only the manifest; each night's table is read on demand, so a
+    worker holds one night's counts at a time.  A night that is absent from
+    the manifest (new since the last build) or whose table does not cover
+    every candid is an error: C2 is never skipped or guessed.
+    """
+
+    def __init__(self, root) -> None:
+        self.dir = c2_dir(root)
+        path = self.dir / C2_MANIFEST
+        if not path.exists():
+            raise FileNotFoundError(
+                f"{path} is missing: run build_c2.py (jobs.sh start c2) first; "
+                "it is also absent while a rebuild is in progress")
+        self.nights: dict = json.loads(path.read_text())["nights"]
+
+    def require(self, nights: Iterable[str]) -> None:
+        missing = [n for n in nights if n not in self.nights]
+        if missing:
+            raise SystemExit(
+                f"{len(missing)} nights are not in {self.dir / C2_MANIFEST} "
+                f"(first {missing[0]}): new nights arrived since build_c2.py ran; re-run it")
+
+    def night_counts(self, night: str, candids) -> pd.Series:
+        """Neighbour counts of one night's rows, indexed by candid."""
+        import pyarrow.parquet as pq
+
+        self.require([night])
+        tbl = pq.read_table(self.dir / f"{night}.parquet", columns=["candid", "n_neighbours"])
+        counts = pd.Series(tbl.column("n_neighbours").to_numpy(), name="neighbour_count",
+                           index=tbl.column("candid").to_numpy())
+        counts = counts[~counts.index.duplicated()]
+        missing = ~pd.Index(np.asarray(candids)).isin(counts.index)
+        if missing.any():
+            raise RuntimeError(
+                f"{int(missing.sum())} candids of night {night} are not in its C2 table "
+                "(alerts changed since build_c2.py ran; re-run it)")
+        return counts
 
 
 # ---------------------------------------------------------------------------

@@ -90,6 +90,71 @@ def test_c2_nonfinite_position_fails():
     assert surv(df, neigh=counts) == set()
 
 
+def test_c2_matches_brute_force_on_clustered_sky():
+    rng = np.random.default_rng(7)
+    ra = np.concatenate([rng.uniform(0, 360, 300), (359.9995 + rng.normal(0, 1.2 / 3600, 40)) % 360,
+                         rng.normal(100.0, 1.0 / 3600, 40)])
+    dec = np.concatenate([rng.uniform(-89.9, 89.9, 300), rng.normal(4.9999, 1.2 / 3600, 40),
+                          rng.normal(89.9997, 1.0 / 3600, 40)])
+    dec = np.clip(dec, -90, 90)
+    df = frame([good_row(i, ra=r, dec=d) for i, (r, d) in enumerate(zip(ra, dec))])
+    counts = cuts.neighbour_counts(df)
+    u = cuts._unit_vectors(ra, dec)
+    chord = 2 * np.sin(np.deg2rad(1.5 / 3600) / 2)
+    brute = ((np.linalg.norm(u[:, None, :] - u[None, :, :], axis=2) <= chord).sum(axis=1) - 1)
+    assert counts.sort_index().to_numpy().tolist() == brute.tolist()
+    assert brute.max() > 1 and (brute == 0).sum() > 100  # the sky really has clusters and loners
+
+
+def _write_night(root, night, rows, done=True):
+    d = root / "data" / "alerts" / night
+    d.mkdir(parents=True)
+    if done:
+        (d / "done.json").write_text("{}")
+    if rows is not None:
+        frame(rows)[["candid", "ra", "dec"]].to_parquet(d / "oneoff.parquet")
+
+
+def test_build_c2_tables_match_in_process_counts_across_nights(tmp_path):
+    import build_c2
+
+    arc = 1.0 / 3600
+    _write_night(tmp_path, "20200101", [good_row(1, ra=10.0, dec=20.0), good_row(2, ra=50.0, dec=-10.0),
+                                        good_row(3, ra=np.nan, dec=0.0), good_row(4, ra=10.0, dec=4.99999)])
+    _write_night(tmp_path, "20200102", [good_row(5, ra=10.0 + arc, dec=20.0),   # repeats #1 on another night
+                                        good_row(6, ra=10.0, dec=5.00001),      # across the band edge from #4
+                                        good_row(7, ra=200.0, dec=60.0)])
+    _write_night(tmp_path, "20200103", None)                                    # done, no alerts
+    _write_night(tmp_path, "20200104", [good_row(8, ra=1.0, dec=1.0)], done=False)  # unfinished: ignored
+    manifest = build_c2.build(tmp_path, cuts.c2_dir(tmp_path), None, 5.0, 1.5)
+    assert manifest["nights"] == {"20200101": 4, "20200102": 3, "20200103": 0}
+
+    c2 = cuts.C2Table(tmp_path)
+    expect = cuts.neighbour_counts_for_files(
+        [tmp_path / "data" / "alerts" / n / "oneoff.parquet" for n in ("20200101", "20200102")])
+    got = pd.concat([c2.night_counts("20200101", [1, 2, 3, 4]), c2.night_counts("20200102", [5, 6, 7])])
+    assert got.sort_index().to_dict() == pytest.approx(expect.sort_index().to_dict(), nan_ok=True)
+    assert got[1] == 1 and got[5] == 1 and got[4] == 1 and got[6] == 1 and got[2] == 0 and np.isnan(got[3])
+
+
+def test_c2_table_refuses_night_missing_from_manifest_and_stale_candids(tmp_path):
+    import build_c2
+
+    _write_night(tmp_path, "20200101", [good_row(1), good_row(2, ra=50.0)])
+    build_c2.build(tmp_path, cuts.c2_dir(tmp_path), None, 5.0, 1.5)
+    _write_night(tmp_path, "20200102", [good_row(3)])  # arrives after the build
+    c2 = cuts.C2Table(tmp_path)
+    with pytest.raises(SystemExit):
+        c2.require(["20200101", "20200102"])
+    with pytest.raises(SystemExit):
+        c2.night_counts("20200102", [3])
+    with pytest.raises(RuntimeError):
+        c2.night_counts("20200101", [1, 2, 99])
+    cuts.c2_dir(tmp_path).joinpath(cuts.C2_MANIFEST).unlink()
+    with pytest.raises(FileNotFoundError):
+        cuts.C2Table(tmp_path)
+
+
 # ---------------------------------------------------------------- C3
 def test_c3_drb_preferred_rb_fallback():
     df = frame([good_row(1, drb=0.9, rb=0.1),          # drb exists: passes

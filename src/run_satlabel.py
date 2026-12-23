@@ -2,7 +2,7 @@
 Amendment 1 thresholds), per night, resumable.
 
 For each primary tuning night (same selection as run_shadow_test.py):
-apply C1-C7 (cuts.py, C2 counts over the selected nights), group the
+apply C1-C7 (cuts.py; C2 counts from data/c2, built by build_c2.py), group the
 survivors by exposure (alert ``jd`` = exposure start; exptime from the
 IRSA image row), and match each exposure against catalogued objects
 with satmatch.py. A survivor is a satellite match when its best object
@@ -73,10 +73,10 @@ def alt_class(alt_km: float) -> str:
 _G: dict = {}
 
 
-def _init_worker(root: str, neigh: dict, tle_dir: str, out_dir: str, overwrite: bool, shift_hours: float = 0.0) -> None:
+def _init_worker(root: str, tle_dir: str, out_dir: str, overwrite: bool, shift_hours: float = 0.0) -> None:
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     _G["root"] = Path(root)
-    _G["neigh"] = neigh
+    _G["c2"] = cuts.C2Table(root)
     _G["tle_dir"] = tle_dir
     _G["out_dir"] = Path(out_dir)
     _G["overwrite"] = overwrite
@@ -192,7 +192,8 @@ def label_night(night: str) -> dict:
         df = pq.read_table(path).to_pandas()
         irsa = cuts._irsa_for_night(root, night)
         survivors, _flow = cuts.apply_cuts(
-            df, irsa=irsa, night=night, neighbour_count=_G["neigh"])
+            df, irsa=irsa, night=night,
+            neighbour_count=_G["c2"].night_counts(night, df["candid"]))
     if len(survivors) == 0:
         out = pd.DataFrame(columns=["candid", "jd", "pid", "satellite_match",
                                     "norad_id", "sat_class", "altitude_km",
@@ -285,24 +286,11 @@ def main(argv=None) -> int:
     out_dir = Path(args.out_dir) if args.out_dir else root / "results" / "satlabels"
     tle_dir = str(Path(args.tle_dir) if args.tle_dir else root / "data" / "tle_snapshots")
 
-    alerts = root / "data" / "alerts"
-    paths = [alerts / n / "oneoff.parquet" for n in primary
-             if (alerts / n / "oneoff.parquet").exists()]
-    print(f"C2 neighbour pass over {len(paths)} files"
-          + ("" if args.open_main else " (tuning only: C2 INCOMPLETE)"), flush=True)
-    neigh = cuts.neighbour_counts_for_files(paths)
-    # Per-night neighbour subsets (see _label_night_entry): parent keeps the
-    # full counts Series; workers receive only their night's candids.
-    import pyarrow.parquet as _pq
-    def _subset(night):
-        f = alerts / night / "oneoff.parquet"
-        if not f.exists():
-            return {}
-        cand = _pq.read_table(f, columns=["candid"]).column(0).to_pylist()
-        return neigh.reindex(cand).dropna().to_dict()
+    c2 = cuts.C2Table(root)
+    c2.require(primary)
+    print(f"C2 neighbour counts: data/c2 over {len(c2.nights)} nights", flush=True)
     todo = [n for n in primary
             if args.overwrite or not (out_dir / f"{n}.parquet").exists()]
-    tasks = [(n, _subset(n)) for n in todo]
     print(f"nights to label: {len(todo)} of {len(primary)}", flush=True)
     if not todo:
         return 0
@@ -314,8 +302,8 @@ def main(argv=None) -> int:
     t0 = time.time()
     with ctx.Pool(processes=max(1, args.workers), maxtasksperchild=4,
                   initializer=_init_worker,
-                  initargs=(str(root), {}, tle_dir, str(out_dir), bool(args.overwrite), float(args.shift_hours))) as pool:
-        for res in pool.imap_unordered(_label_night_entry, tasks):
+                  initargs=(str(root), tle_dir, str(out_dir), bool(args.overwrite), float(args.shift_hours))) as pool:
+        for res in pool.imap_unordered(label_night, todo):
             results.append(res)
             print(res, flush=True)
     tot_s = sum(r.get("survivors", 0) for r in results)
@@ -324,18 +312,6 @@ def main(argv=None) -> int:
           f"frac={tot_m / tot_s if tot_s else 0:.4f} in {time.time() - t0:.0f}s "
           f"-> {out_dir}", flush=True)
     return 0
-
-
-def _label_night_entry(arg) -> dict:
-    # arg is (night, per-night neighbour-count subset) built in main();
-    # passing the full-survey dict to every worker COW-copies several GB
-    # per worker and blows the systemd scope cap. Subsets are ~1e4 entries.
-    if isinstance(arg, tuple):
-        night, subset = arg
-        _G["neigh"] = subset
-    else:
-        night = arg
-    return label_night(night)
 
 
 if __name__ == "__main__":

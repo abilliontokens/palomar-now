@@ -453,9 +453,6 @@ def main(argv=None) -> int:
     ap.add_argument("--template-boot", type=int, default=2000)
     ap.add_argument("--template-power", action="store_true",
                     help="also run the planted-deficit / glint-injection power sims for D")
-    ap.add_argument("--c2-all-tuning", action="store_true",
-                    help="compute C2 neighbour counts over ALL primary tuning nights "
-                         "even when --nights selects a subset (attribution check d)")
     ap.add_argument("--only-groups", default=None,
                     help="comma-separated group subset for the shadow grid (attribution runs)")
     ap.add_argument("--only-regions", default=None,
@@ -479,15 +476,10 @@ def main(argv=None) -> int:
     print(f"images: {len(images_cov)} from {images_cov['night'].nunique()} obsjd-nights", flush=True)
 
     alerts = root / "data" / "alerts"
-    if args.c2_all_tuning:
-        all_primary, _ = select_primary_nights(root, None, args.open_main)
-        paths = [alerts / n / "oneoff.parquet" for n in all_primary if (alerts / n / "oneoff.parquet").exists()]
-        print(f"C2 neighbour pass over ALL {len(paths)} primary tuning files (--c2-all-tuning)", flush=True)
-    else:
-        paths = [alerts / n / "oneoff.parquet" for n in primary if (alerts / n / "oneoff.parquet").exists()]
-        print(f"C2 neighbour pass over {len(paths)} oneoff files"
-              + ("" if args.open_main else " (tuning nights only: C2 isolation INCOMPLETE)"), flush=True)
-    neigh = cuts.neighbour_counts_for_files(paths)
+    c2 = cuts.C2Table(root)
+    c2.require(primary)
+    print(f"C2 neighbour counts: data/c2 over {len(c2.nights)} nights", flush=True)
+    paths = [alerts / n / "oneoff.parquet" for n in primary if (alerts / n / "oneoff.parquet").exists()]
 
     if args.satlabel_dir is None and (root / "results" / "satlabels").is_dir():
         args.satlabel_dir = str(root / "results" / "satlabels")
@@ -513,7 +505,7 @@ def main(argv=None) -> int:
         irsa = cuts._irsa_for_night(root, n)
         if (d / "oneoff.parquet").exists():
             df = pq.read_table(d / "oneoff.parquet").to_pandas()
-            survivors, flow = cuts.apply_cuts(df, irsa=irsa, night=n, neighbour_count=neigh)
+            survivors, flow = cuts.apply_cuts(df, irsa=irsa, night=n, neighbour_count=c2.night_counts(n, df["candid"]))
             flows.append(flow)
             satlabel_path = (Path(args.satlabel_dir) / f"{n}.parquet") if args.satlabel_dir else None
             if satlabel_path is not None and satlabel_path.exists():

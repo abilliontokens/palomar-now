@@ -525,13 +525,13 @@ def _irsa_exptime(root: Path, night: str) -> pd.DataFrame:
     return pq.read_table(path, columns=["pid", "exptime"]).to_pandas()
 
 
-def _init_label_worker(root: str, neigh: dict, cat_dir: str, ref_root: str,
+def _init_label_worker(root: str, cat_dir: str, ref_root: str,
                        out_dir: str, overwrite: bool, params: dict,
                        ref_epochs: list) -> None:
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     _G.clear()
     _G["root"] = Path(root)
-    _G["neigh"] = neigh
+    _G["c2"] = cuts.C2Table(root)
     _G["out_dir"] = Path(out_dir)
     _G["overwrite"] = overwrite
     _G["params"] = params
@@ -618,8 +618,9 @@ def label_night(night: str) -> dict:
     else:
         df = pq.read_table(path).to_pandas()
         irsa = cuts._irsa_for_night(root, night)
-        survivors, _flow = cuts.apply_cuts(df, irsa=irsa, night=night,
-                                           neighbour_count=_G["neigh"])
+        survivors, _flow = cuts.apply_cuts(
+            df, irsa=irsa, night=night,
+            neighbour_count=_G["c2"].night_counts(night, df["candid"]))
     if len(survivors) == 0:
         out = pd.DataFrame({c: pd.Series(dtype=float) for c in base_cols})
         out["asteroid_now"] = pd.Series(dtype=bool)
@@ -813,13 +814,9 @@ def main(argv=None) -> int:
         build_refs(root, cat_dir, ref_dir, epochs, workers=max(1, args.workers))
         return 0
 
-    alerts = root / "data" / "alerts"
-    paths = [alerts / n / "oneoff.parquet" for n in primary
-             if (alerts / n / "oneoff.parquet").exists()]
-    print(f"C2 neighbour pass over {len(paths)} files"
-          + ("" if args.open_main else " (tuning only: C2 INCOMPLETE)"), flush=True)
-    neigh = cuts.neighbour_counts_for_files(paths)
-    neigh_dict = neigh.to_dict()
+    c2 = cuts.C2Table(root)
+    c2.require(primary)
+    print(f"C2 neighbour counts: data/c2 over {len(c2.nights)} nights", flush=True)
 
     todo = [n for n in primary if args.overwrite or not (out_dir / f"{n}.parquet").exists()]
     print(f"nights to label: {len(todo)} of {len(primary)}", flush=True)
@@ -836,7 +833,7 @@ def main(argv=None) -> int:
     t0 = time.time()
     with ctx.Pool(processes=max(1, args.workers), maxtasksperchild=4,
                   initializer=_init_label_worker,
-                  initargs=(str(root), neigh_dict, str(cat_dir), str(ref_dir),
+                  initargs=(str(root), str(cat_dir), str(ref_dir),
                             str(out_dir), bool(args.overwrite), params, epochs)) as pool:
         for res in pool.imap_unordered(_label_night_entry, todo):
             results.append(res)

@@ -6,7 +6,7 @@
 # only; it can no longer push the shared server into swap thrashing (2026-12-22 outage).
 # Every job is resumable, so stop/start loses at most the units in flight.
 #
-#   src/jobs.sh start alerts|irsa|tle|tlesnap|all
+#   src/jobs.sh start alerts|irsa|tle|tlesnap|c2|labels|all
 #   src/jobs.sh stop  <job>|all
 #   src/jobs.sh run   <name> <mem> -- <command...>   # any ad-hoc heavy job, e.g. 6G
 #   src/jobs.sh status
@@ -26,8 +26,11 @@ cmd_for() {
     tlesnap) last=$(ls data/tle/gp_history/*.tle.gz | sort | tail -n 1 | xargs basename | cut -c1-10)
              end=$(date -d "$last + 7 days" +%F)
              echo "(cd src && nice -n 15 ionice -c3 ../$PY -m tle_store build --tle-dir ../data/tle --out ../data/tle_snapshots --start 2018-05-31 --end $end)" ;;
+    # C2 isolation counts for every finished night -> data/c2 (build_c2.py). Not resumable: rerun
+    # whole after new nights arrive; the label/shadow runners refuse nights missing from its manifest.
+    c2) echo "nice -n 15 ionice -c3 $PY src/build_c2.py" ;;
     # After the freeze (Amendment 2): asteroid then satellite labels for every finished night.
-    # Resumable; rerun once the alert download is complete.
+    # Needs data/c2 (job c2) first. Resumable; rerun once the alert download is complete.
     # kete labelling: 3 workers hit the 12G cap (OOM-killed 2026-12-23), so 2.
     labels) echo "OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 2 && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2" ;;
     *) echo "unknown job $1" >&2; return 1 ;;
@@ -38,6 +41,7 @@ mem_for() {
   case "$1" in
     alerts) echo "${PN_ALERTS_MEM:-8G}" ;;   # ~1-1.5 GB per worker at the busiest nights
     tlesnap) echo 6G ;;
+    c2) echo 8G ;;
     labels) echo 12G ;;  # kete workers use 2-4.6 GB each; satlabel needs ~4 GB per worker on large nights
     *) echo 2G ;;
   esac
