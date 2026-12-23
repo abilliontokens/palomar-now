@@ -111,3 +111,8 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - The primary sample is restricted to g and r; i band is a secondary result. This was decided on tuning data, but it moves the tuning estimate toward 1, not toward a signal.
   - Significance will include a systematic term estimated from a grid of 12 placebo regions (ecliptic-longitude offsets ±20° to ±120°), computed on the main sample itself. The method is being implemented and tested on tuning nights.
   - The tuning-night "deficit" is not a finding.
+- **Freeze (2026-12-23):** preregistration Amendment 2 committed as 831ecba and tagged `prereg-freeze-v2`.
+  - Primary test: unexplained flashes in g+r, GEO umbra, within-night estimator, 12-placebo systematic term.
+  - Detection requires both the test against 1 and the test against the placebo mean to pass 3σ with the same sign.
+  - Tuning-night value: R = 0.949 [0.82, 1.09], p = 0.67 and 0.23. No deficit.
+- **Post-freeze labelling:** `pn-labels` (12 GB cap) labels all finished nights. It counted 902 nights ready, 34 truncated, and 278 without a pids table yet.
