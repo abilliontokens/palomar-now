@@ -26,6 +26,9 @@ cmd_for() {
     tlesnap) last=$(ls data/tle/gp_history/*.tle.gz | sort | tail -n 1 | xargs basename | cut -c1-10)
              end=$(date -d "$last + 7 days" +%F)
              echo "(cd src && nice -n 15 ionice -c3 ../$PY -m tle_store build --tle-dir ../data/tle --out ../data/tle_snapshots --start 2018-05-31 --end $end)" ;;
+    # After the freeze (Amendment 2): asteroid then satellite labels for every finished night.
+    # Resumable; rerun once the alert download is complete.
+    labels) echo "OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --build-refs --workers 3 && OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 3 && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2" ;;
     *) echo "unknown job $1" >&2; return 1 ;;
   esac
 }
@@ -34,6 +37,7 @@ mem_for() {
   case "$1" in
     alerts) echo "${PN_ALERTS_MEM:-8G}" ;;   # ~1-1.5 GB per worker at the busiest nights
     tlesnap) echo 6G ;;
+    labels) echo 12G ;;  # kete workers use 2-4.6 GB each; satlabel needs ~4 GB per worker on large nights
     *) echo 2G ;;
   esac
 }
