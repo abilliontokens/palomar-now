@@ -7,20 +7,28 @@ night-bootstrap CI per group x region x strata variant
 (shadow_stat.py). Writes ``results/<tag>_shadow.csv``,
 ``results/<tag>_cutflow.csv`` and ``results/<tag>_summary.json``.
 
-Groups: all survivors, asteroid, star, train, unexplained,
-excl_ast_star (survivors minus asteroid/star) and ``sample_all`` (every
-row of the 1% sample.parquet, no cuts). The satellite group is not
-labelled here (no ``satellite_match`` column is produced yet); such
-flashes currently land in unexplained/asteroid.
+Groups: all survivors, asteroid, star, train, unexplained, excl_ast_star,
+satellite (and sat_LEO/MEO/GEO), the current-catalogue asteroid groups
+(asteroid_now, asteroid_now_only, unexplained_old, unexplained_now) and
+``sample_all`` (every row of the 1% sample.parquet, no cuts). Labels come
+from run_satlabel.py and run_astlabel.py files; nights without them are
+refused unless ``--allow-unlabelled``.
 
-Regions: umbra at 42,164 / 8,371 / 16,371 / 26,371 km, DFS at
-42,164 km, and the +-30 deg ecliptic-longitude placebos for both the
-umbra and the DFS at 42,164 km.
+Regions of the shadow grid: umbra at 42,164 / 8,371 / 16,371 / 26,371 km,
+DFS at 42,164 km, and the +-30 deg ecliptic-longitude placebos for both.
+
+Primary result (preregistration Amendment 2): ``unexplained_now`` in g and r
+only, umbra at 42,164 km, within-night estimator. Its significance is
+calibrated on twelve placebo regions (+-20, 30, 45, 60, 90, 120 deg):
+``z = (R - 1) / sqrt(boot_var + sigma_sys^2)`` with ``sigma_sys`` the placebo
+scatter in excess of the bootstrap (shadow_stat.calibrated_significance).
+Written to ``<tag>_significance.csv`` (p_calibrated is primary, p_bootstrap
+secondary), ``<tag>_calibration.csv`` and ``summary.json["primary"]``.
 
 Strata variants: ``base`` = fid x magbin x gal_band x year
 (preregistered); ``eclband`` adds ecliptic-latitude band
 (|beta| <10, 10-30, >30 deg, from coverage.compute_coverage) and is run
-for asteroid / unexplained / excl_ast_star on the umbra and DFS.
+for selected groups on the umbra and DFS.
 
 Blind rule: main-sample nights are refused unless ``--open-main`` is
 given (only after the section-11 freeze amendment). Image-level data
@@ -75,6 +83,19 @@ BASE_STRATA = ss.STRATUM_COLS
 ECL_STRATA = ss.STRATUM_COLS + ("ecl_band",)
 UNION_STRATA = ss.STRATUM_COLS + ("ecl_band",)
 
+# Primary sample and significance (preregistration Amendment 2): unexplained_now
+# in g and r only, within-night estimator, DFS/umbra calibrated against the
+# twelve rotated placebo regions. i band is secondary.
+PRIMARY_GROUP = "unexplained_now"
+PRIMARY_BAND = "gr"
+PRIMARY_REGION = "umbra_42164"
+BANDS = {"gr": (1, 2), "gri": (1, 2, 3)}
+CAL_GROUPS = ("unexplained_now", "star", "sat_GEO", "train", "asteroid", "asteroid_now")
+CAL_KINDS = ("umbra", "dfs")
+CAL_REGIONS = [f"{k}_42164" for k in CAL_KINDS] + [
+    f"placebo_{cov.placebo_tag(o)}_{k}_42164" for o in cov.PLACEBO_SHIFTS_DEG for k in CAL_KINDS]
+FLASH_REGIONS = list(dict.fromkeys(REGIONS + CAL_REGIONS))
+
 
 def irsa_path(root: Path, night: str) -> Path:
     suffix = "a" if int(night[6:8]) <= 15 else "b"
@@ -123,6 +144,10 @@ def build_coverage(root: Path, primary: list[str], cache: Path | None, rebuild: 
 
     if cache is not None and cache.exists() and not rebuild:
         cov_all = pq.read_table(cache).to_pandas()
+        stale = [r for r in FLASH_REGIONS if f"frac_{r}" not in cov_all.columns]
+        if stale:
+            raise SystemExit(f"coverage cache {cache} lacks {len(stale)} regions (e.g. {stale[0]}); "
+                             "rerun with --rebuild-coverage")
         # Filter to the selected nights' pids so a superset cache can be
         # reused for subset runs (attribution checks); warn on big shortfalls.
         pidset = set()
@@ -190,7 +215,7 @@ def prepare_flashes(flashes: pd.DataFrame, images_cov: pd.DataFrame) -> pd.DataF
     membership = cov.classify_sightlines(
         out["ra"].to_numpy(dtype=float), out["dec"].to_numpy(dtype=float), out["jd_mid"].to_numpy(dtype=float)
     )
-    for r in REGIONS:
+    for r in FLASH_REGIONS:
         out[f"in_{r}"] = membership[r]
     prepared = ss.attach_flash_strata(out, images_cov, REGIONS[0], stratum_cols=UNION_STRATA)
     return prepared
@@ -361,6 +386,51 @@ def per_year_rows(images_cov, groups, n_boot: int = 2000, seed: int = 0) -> pd.D
     return pd.DataFrame(rows)
 
 
+def calibration_rows(images_cov, groups, n_boot: int, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Placebo grid and calibrated significance (within-night estimator).
+
+    Returns (regions, significance): one row per group x band x region, and
+    one row per group x band x umbra/DFS with sigma_sys, calibrated z/p
+    (primary significance) and the plain night-bootstrap p (secondary).
+    """
+    regions, signif = [], []
+    combo = 0
+    for band, fids in BANDS.items():
+        ic = images_cov[images_cov["fid"].isin(fids)]
+        for gname in CAL_GROUPS:
+            frame = groups.get(gname)
+            if frame is None:
+                continue
+            frame = frame[frame["fid"].isin(fids)]
+            if not len(frame):
+                continue
+            for kind in CAL_KINDS:
+                res = {}
+                for offset in (0.0, *cov.PLACEBO_SHIFTS_DEG):
+                    region = f"{kind}_42164" if offset == 0 else f"placebo_{cov.placebo_tag(offset)}_{kind}_42164"
+                    r = ss.within_night_ratio(ic, frame, region, stratum_cols=ECL_STRATA,
+                                              n_reps=n_boot, seed=seed + combo)
+                    combo += 1
+                    res[offset] = r
+                    regions.append({"group": gname, "band": band, "kind": kind, "offset_deg": offset,
+                                    "region": region, "n_flashes": int(len(frame)),
+                                    **{k: r[k] for k in ("O", "E", "R", "ci_lo", "ci_hi", "boot_var",
+                                                         "p_two_sided", "n_nights")}})
+                real = res.pop(0.0)
+                cal = ss.calibrated_significance(real["R"], real["boot_var"],
+                                                 [r["R"] for r in res.values()],
+                                                 [r["boot_var"] for r in res.values()])
+                signif.append({"group": gname, "band": band, "region": f"{kind}_42164",
+                               "O": real["O"], "E": real["E"], "R": real["R"],
+                               "ci_lo": real["ci_lo"], "ci_hi": real["ci_hi"],
+                               "boot_sd": float(np.sqrt(real["boot_var"])), **cal,
+                               "p_bootstrap": real["p_two_sided"]})
+                print(f"calibrated {gname} {band} {kind}: R={real['R']:.3f} sigma_sys={cal['sigma_sys']:.3f} "
+                      f"z={cal['z_calibrated']:.2f} p={cal['p_calibrated']:.4f} "
+                      f"(bootstrap p={real['p_two_sided']:.4f})", flush=True)
+    return pd.DataFrame(regions), pd.DataFrame(signif)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="repo root containing data/")
@@ -390,6 +460,9 @@ def main(argv=None) -> int:
     ap.add_argument("--only-regions", default=None,
                     help="comma-separated region subset for the shadow grid")
     ap.add_argument("--no-template", action="store_true", help="skip template/per-year section")
+    ap.add_argument("--no-calibration", action="store_true", help="skip the placebo calibration")
+    ap.add_argument("--allow-unlabelled", action="store_true",
+                    help="run even if some nights lack satellite or asteroid label files")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -421,7 +494,13 @@ def main(argv=None) -> int:
     if args.astlabel_dir is None and (root / "results" / "astlabels").is_dir():
         args.astlabel_dir = str(root / "results" / "astlabels")
         print(f"astlabels: using default dir {args.astlabel_dir}", flush=True)
-
+    if not args.allow_unlabelled:
+        for kind, ldir in (("satellite", args.satlabel_dir), ("asteroid", args.astlabel_dir)):
+            missing = [n for n in primary if (alerts / n / "oneoff.parquet").exists()
+                       and not (ldir and (Path(ldir) / f"{n}.parquet").exists())]
+            if missing:
+                raise SystemExit(f"{len(missing)} nights lack {kind} labels (first {missing[0]}); "
+                                 "run the labeller or pass --allow-unlabelled")
 
     import pyarrow.parquet as pq
 
@@ -552,6 +631,15 @@ def main(argv=None) -> int:
     results_dir = root / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     results.to_csv(results_dir / f"{args.tag}_shadow.csv", index=False)
+    primary_result = None
+    if not args.no_calibration:
+        cal_regions, signif = calibration_rows(images_cov, groups, args.n_boot, args.seed + 555000)
+        cal_regions.to_csv(results_dir / f"{args.tag}_calibration.csv", index=False)
+        signif.to_csv(results_dir / f"{args.tag}_significance.csv", index=False)
+        if len(signif):
+            hit = signif[(signif["group"] == PRIMARY_GROUP) & (signif["band"] == PRIMARY_BAND)
+                         & (signif["region"] == PRIMARY_REGION)]
+            primary_result = hit.iloc[0].to_dict() if len(hit) else None
     if flows:
         pd.concat(flows, ignore_index=True).to_csv(results_dir / f"{args.tag}_cutflow.csv", index=False)
     template_info = {"present": False}
@@ -577,6 +665,7 @@ def main(argv=None) -> int:
             flash_ecl[gname] = (gf["ecl_band"].value_counts(normalize=True).sort_index()).round(4).to_dict()
     summary = {
         "tag": args.tag,
+        "primary": primary_result,
         "open_main": bool(args.open_main),
         "n_boot": args.n_boot,
         "seed": args.seed,
@@ -606,7 +695,7 @@ def main(argv=None) -> int:
         "strata_eclband": list(ECL_STRATA),
         "caveats": [
             "C2 isolation counted over selected nights only (incomplete before the freeze).",
-            "Satellite group not labelled (no satellite_match yet); such flashes sit in unexplained/asteroid.",
+            "Satellite and current-catalogue asteroid labels come from run_satlabel.py / run_astlabel.py files.",
             "Night for bootstrap/strata is the IRSA obsjd night inherited via pid, flashes inherit image stratum.",
             "sample_all uses every sample.parquet row with no cuts, as the all-alerts control.",
         ],

@@ -209,3 +209,25 @@ def test_within_night_ratio_matches_night_stratified_stats_and_ignores_night_rat
     single = ss.within_night_ratio(imgs, one, "umbra_42164", n_reps=50)
     boosted = ss.within_night_ratio(imgs, pd.concat([one] * 5), "umbra_42164", n_reps=50)
     assert boosted["R"] == pytest.approx(single["R"])
+
+
+def test_calibrated_significance_adds_only_excess_placebo_scatter():
+    rng = np.random.default_rng(5)
+    boot_sd, R = 0.07, 0.78
+    var = np.full(12, boot_sd**2)
+    # Placebo scatter no larger than the bootstrap explains: no systematic term,
+    # so z is the plain (R - 1) / boot_sd.
+    quiet = 1.0 + 0.5 * boot_sd * rng.standard_normal(12)
+    res = ss.calibrated_significance(R, boot_sd**2, quiet, var)
+    assert res["sigma_sys"] == 0.0
+    assert res["z_calibrated"] == pytest.approx((R - 1.0) / boot_sd)
+    # Injected placebo systematic is recovered and weakens the significance.
+    true_sys = 0.2
+    many = 1.0 + rng.normal(0.0, np.hypot(boot_sd, true_sys), 4000)
+    loud = ss.calibrated_significance(R, boot_sd**2, many, np.full(4000, boot_sd**2))
+    assert loud["sigma_sys"] == pytest.approx(true_sys, rel=0.05)
+    assert loud["z_calibrated"] == pytest.approx((R - 1.0) / np.hypot(boot_sd, loud["sigma_sys"]))
+    assert loud["p_calibrated"] > 0.2 > 0.01 > res["p_calibrated"]
+    # Empty placebo regions (no expected flashes) are ignored, not propagated as NaN.
+    gap = ss.calibrated_significance(R, boot_sd**2, np.r_[quiet, np.nan], np.r_[var, np.nan])
+    assert gap["n_placebos"] == 12 and gap["p_calibrated"] == res["p_calibrated"]

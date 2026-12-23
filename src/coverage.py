@@ -81,13 +81,21 @@ PALOMAR_HEIGHT_M = 1712.0
 RADII_KM = (42164.0, 8371.0, 16371.0, 26371.0)
 PRIMARY_RADIUS_KM = 42164.0
 DFS_MARGIN_DEG = 2.0
-PLACEBO_SHIFTS_DEG = (30.0, -30.0)
+# Placebo regions: the anti-solar axis rotated by these ecliptic-longitude
+# offsets (deg). +-30 are the preregistered placebos; all twelve feed the
+# empirical systematic-scatter calibration (shadow_stat.calibrated_significance).
+PLACEBO_SHIFTS_DEG = (20.0, -20.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0)
+
+
+def placebo_tag(shift_deg: float) -> str:
+    return f"{'p' if shift_deg > 0 else 'm'}{int(abs(shift_deg))}"
+
 
 REGIONS = (
     [f"umbra_{int(r)}" for r in RADII_KM]
     + ["dfs_42164", "penumbra_42164"]
     + [
-        f"placebo_{'p30' if s > 0 else 'm30'}_{kind}_42164"
+        f"placebo_{placebo_tag(s)}_{kind}_42164"
         for s in PLACEBO_SHIFTS_DEG
         for kind in ("umbra", "dfs")
     ]
@@ -229,14 +237,14 @@ def _classify_units(unit_of_date, obs_km, sun_unit, sun_dist_km, eps_rad):
     dist = np.broadcast_to(np.asarray(sun_dist_km, dtype=float), shape).ravel()
     eps = np.broadcast_to(np.asarray(eps_rad, dtype=float), shape).ravel()
 
-    # Anti-solar axes: real, and placebos (Sun rotated -/+30 deg in
-    # ecliptic longitude == axis rotated the same way about the ecliptic
-    # north pole (0, -sin eps, cos eps) in of-date equatorial coords).
+    # Anti-solar axes: real, and placebos (Sun rotated in ecliptic
+    # longitude == axis rotated the same way about the ecliptic north pole
+    # (0, -sin eps, cos eps) in of-date equatorial coords). Placebos are
+    # evaluated at the primary radius only.
     pole = np.column_stack([np.zeros_like(eps), -np.sin(eps), np.cos(eps)])
     axes = {"real": -sun}
     for shift in PLACEBO_SHIFTS_DEG:
-        tag = "p30" if shift > 0 else "m30"
-        axes[tag] = _rotate_about_axis(-sun, pole, shift)
+        axes[placebo_tag(shift)] = _rotate_about_axis(-sun, pole, shift)
 
     out = {}
     ang_geo_primary = None
@@ -254,6 +262,8 @@ def _classify_units(unit_of_date, obs_km, sun_unit, sun_dist_km, eps_rad):
         slope_u = (SOLAR_RADIUS_KM - EARTH_RADIUS_KM) / dist
         slope_p = (SOLAR_RADIUS_KM + EARTH_RADIUS_KM) / dist
         for tag, axis in axes.items():
+            if tag != "real" and radius != PRIMARY_RADIUS_KM:
+                continue
             z = np.einsum("ij,ij->i", point, axis)
             rho = np.linalg.norm(point - z[:, None] * axis, axis=1)
             rho_u = EARTH_RADIUS_KM - z * slope_u
@@ -475,7 +485,7 @@ def compute_coverage(images: pd.DataFrame, chunk_rows: int = 20_000) -> pd.DataF
             }
         )
         for name in REGIONS:
-            rec[f"frac_{name}"] = cls[name].mean(axis=1)
+            rec[f"frac_{name}"] = cls[name].mean(axis=1).astype(np.float32)
         out_parts.append(rec)
     if not out_parts:
         empty = pd.DataFrame(columns=["pid"])

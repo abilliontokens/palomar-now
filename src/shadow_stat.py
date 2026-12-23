@@ -29,6 +29,8 @@ hemisphere inside the region, the 1950s-style expectation).
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 
@@ -39,6 +41,7 @@ __all__ = [
     "bootstrap_from_stats",
     "bootstrap_quotient_from_stats",
     "build_sufficient_stats",
+    "calibrated_significance",
     "flash_membership",
     "hemispheric_fractions",
     "hemispheric_ratio",
@@ -339,13 +342,36 @@ def within_night_ratio(images_cov: pd.DataFrame, flashes_prepared: pd.DataFrame,
     reps = np.concatenate(reps)
     finite = reps[np.isfinite(reps)]
     res = {"R": o_tot / e_tot if e_tot > 0 else float("nan"), "O": o_tot, "E": e_tot,
-           "ci_lo": np.nan, "ci_hi": np.nan, "p_two_sided": np.nan,
+           "ci_lo": np.nan, "ci_hi": np.nan, "p_two_sided": np.nan, "boot_var": np.nan,
            "n_nights": n, "n_strata": int(len(strata))}
     if finite.size:
         res["ci_lo"] = float(np.percentile(finite, 2.5))
         res["ci_hi"] = float(np.percentile(finite, 97.5))
         res["p_two_sided"] = float(min(1.0, 2.0 * min(np.mean(finite < 1.0), np.mean(finite > 1.0))))
+        res["boot_var"] = float(np.var(finite, ddof=1)) if finite.size > 1 else np.nan
     return res
+
+
+def calibrated_significance(R: float, boot_var: float, placebo_R, placebo_var) -> dict:
+    """Primary significance with an empirical systematic term.
+
+    ``sigma_sys^2 = max(0, var(R_placebo) - mean(boot_var_placebo))`` over
+    the placebo regions (sample variance, ddof=1): the scatter between
+    same-size control regions that the night bootstrap does not explain.
+    ``z = (R - 1) / sqrt(boot_var + sigma_sys^2)``, two-sided Gaussian p.
+    Placebos with non-finite R or variance are dropped.
+    """
+    pr = np.asarray(placebo_R, dtype=float)
+    pv = np.asarray(placebo_var, dtype=float)
+    ok = np.isfinite(pr) & np.isfinite(pv)
+    n = int(ok.sum())
+    if n < 2:
+        raise ValueError(f"need >=2 finite placebos, got {n}")
+    sys_var = max(0.0, float(np.var(pr[ok], ddof=1) - np.mean(pv[ok])))
+    total = float(boot_var) + sys_var
+    z = (float(R) - 1.0) / math.sqrt(total) if total > 0 else float("nan")
+    p = math.erfc(abs(z) / math.sqrt(2.0)) if math.isfinite(z) else float("nan")
+    return {"sigma_sys": math.sqrt(sys_var), "z_calibrated": z, "p_calibrated": p, "n_placebos": n}
 
 
 

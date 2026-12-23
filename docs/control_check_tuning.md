@@ -597,6 +597,93 @@ should settle (i) whether i‑band is in the primary sample (a g+r
 restriction chosen now is a tuning‑data choice and must be logged as
 such, with i reported beside it), and (ii) the failing −30° placebo.
 
+## Placebo calibration
+
+Tuning nights only; 255 nights with both satellite and asteroid labels
+(one newly downloaded night without labels is left out), within-night
+estimator, 42,164 km, 10,000 bootstrap reps. Primary sample (Amendment 2):
+`unexplained_now` in g and r. Code: `coverage.PLACEBO_SHIFTS_DEG` (12
+offsets), `shadow_stat.calibrated_significance`,
+`run_shadow_test.calibration_rows`. Outputs
+`results/tuning_cal_{significance,calibration,shadow,summary}.*`.
+
+`sigma_sys² = max(0, var(R_placebo) − mean(boot_var_placebo))` over the
+12 placebos; `z = (R − 1) / sqrt(boot_var(R) + sigma_sys²)`, two-sided
+Gaussian p. `p_calibrated` is the primary significance; the plain
+night-bootstrap p is secondary.
+
+### Primary and secondary sample
+
+| sample | region | O | E | R [95% boot CI] | sigma_sys | z | **p calibrated** | p bootstrap |
+|---|---|---:|---:|---|---:|---:|---:|---:|
+| **g+r (primary)** | umbra | 1,321 | 1,391 | 0.949 [0.82, 1.09] | 0.096 | −0.43 | **0.67** | 0.45 |
+| g+r | DFS | 797 | 808 | 0.986 [0.82, 1.15] | 0.119 | −0.10 | **0.92** | 0.85 |
+| g+r+i | umbra | 1,997 | 2,600 | 0.768 [0.65, 0.93] | 0.096 | −1.93 | **0.053** | 0.007 |
+| g+r+i | DFS | 1,177 | 1,543 | 0.763 [0.62, 0.94] | 0.091 | −1.94 | **0.053** | 0.014 |
+
+R at each placebo offset (deg), expected count in brackets:
+
+| offset | g+r umbra | g+r DFS | g+r+i umbra | g+r+i DFS |
+|---:|---|---|---|---|
+| -120 | 1.276 [0.95, 2.04] (29) | 0.786 [0.39, 1.77] (9) | 1.182 [0.87, 1.86] (36) | 0.862 [0.53, 1.50] (13) |
+| -90 | 0.763 [0.60, 0.97] (617) | 0.792 [0.59, 1.03] (355) | 0.901 [0.65, 1.18] (848) | 0.949 [0.66, 1.28] (487) |
+| -60 | 1.154 [1.05, 1.28] (1701) | 1.248 [1.14, 1.37] (966) | 1.037 [0.94, 1.15] (2526) | 1.046 [0.91, 1.20] (1471) |
+| -45 | 1.296 [1.03, 1.58] (1420) | 1.379 [1.06, 1.68] (748) | 1.331 [1.04, 1.64] (2354) | 1.337 [1.03, 1.66] (1269) |
+| -30 | 1.301 [1.03, 1.66] (1615) | 1.348 [1.00, 1.79] (920) | 1.324 [1.12, 1.55] (2873) | 1.350 [1.10, 1.64] (1663) |
+| -20 | 1.102 [1.00, 1.22] (1664) | 1.110 [0.98, 1.26] (942) | 1.169 [0.90, 1.47] (3008) | 1.204 [0.86, 1.59] (1754) |
+| 0 (shadow) | 0.949 [0.82, 1.09] (1391) | 0.986 [0.82, 1.15] (808) | 0.768 [0.65, 0.93] (2600) | 0.763 [0.62, 0.94] (1543) |
+| +20 | 1.087 [0.99, 1.20] (1636) | 1.117 [1.00, 1.27] (904) | 0.932 [0.80, 1.08] (2554) | 0.933 [0.80, 1.10] (1457) |
+| +30 | 1.030 [0.93, 1.13] (1772) | 1.012 [0.88, 1.14] (1029) | 0.950 [0.78, 1.10] (2581) | 0.927 [0.74, 1.12] (1521) |
+| +45 | 1.073 [0.95, 1.20] (1559) | 1.103 [0.93, 1.30] (861) | 0.917 [0.74, 1.08] (2385) | 0.916 [0.71, 1.14] (1377) |
+| +60 | 0.977 [0.90, 1.05] (1842) | 0.964 [0.87, 1.05] (1115) | 0.979 [0.91, 1.05] (2399) | 0.964 [0.88, 1.04] (1442) |
+| +90 | 1.066 [0.95, 1.16] (1009) | 1.101 [0.94, 1.26] (574) | 1.019 [0.90, 1.12] (1129) | 1.055 [0.89, 1.21] (637) |
+| +120 | 1.062 [0.94, 1.17] (986) | 1.081 [0.91, 1.26] (573) | 1.062 [0.94, 1.17] (986) | 1.081 [0.91, 1.26] (573) |
+
+### Controls (g+r)
+
+| group | region | R | sigma_sys | z | p calibrated | p bootstrap |
+|---|---|---:|---:|---:|---:|---:|
+| star | umbra / DFS | 1.084 / 1.137 | 0.000 / 0.466 | 0.79 / 0.28 | 0.43 / 0.78 | 0.42 / 0.30 |
+| sat_GEO | umbra / DFS | 0.435 / 0.182 | 0.574 / 0.456 | −0.95 / −1.73 | 0.34 / 0.083 | 0.008 / <0.0001 |
+| train | umbra / DFS | 0.089 / 0.000 | 0.281 / 0.630 | −3.09 / −1.59 | 0.0020 / 0.11 | <0.0001 / <0.0001 |
+| asteroid | umbra / DFS | 1.298 / 1.287 | 0.063 / 0.043 | 4.48 / 5.81 | 7×10⁻⁶ / 6×10⁻⁹ | <0.0001 |
+
+`asteroid_now` is the same as `asteroid` to three digits. With i
+included the controls read: star 1.049 / 1.087 (p 0.83 / 0.50), sat_GEO
+0.481 / 0.216 (0.34 / 0.062), train 0.163 / 0.000 (0.0004 / 0.085),
+asteroid 1.307 / 1.294 (6×10⁻⁶ / 4×10⁻⁷).
+
+### What the numbers say
+
+- **Primary result on tuning nights: no deficit.** R = 0.949, calibrated
+  p = 0.67. The g+r+i value (0.768, bootstrap p = 0.007) drops to
+  p = 0.053 once placebo scatter is included.
+- **Placebo scatter is real**: in g+r it is about 1.4 times the
+  bootstrap sd of the shadow region (0.096 vs 0.068), so the bootstrap
+  p alone overstates significance.
+- **The placebos average above 1** for the primary (1.10 g+r umbra,
+  1.07 g+r+i), mostly at −30, −45 and −60°. The formula measures
+  `R − 1`, so this offset is not used. Centred on the placebo mean the
+  z values would be −1.27 (g+r) and −2.49 (g+r+i). This is reported for
+  information and is not part of the frozen statistic.
+- **The calibration is not informative for the small controls.**
+  Placebos at ±120° have almost no expected flashes (for star and
+  sat_GEO as few as 0–4, where R swings from 0 to 6 and the bootstrap
+  variance of a near-empty region is meaningless), which inflates
+  `sigma_sys`. The positive controls then lose significance although
+  their R is as expected: sat_GEO DFS has 3 observed for 16.5 expected
+  (p = 0.083), train DFS 0 for 66 (p = 0.11). Dropping placebos with
+  E < 50 would give train umbra p = 0.02 and sat_GEO umbra p = 0.0006
+  (only 2 placebos left, so not a usable rule). **Preregister the
+  positive-control expectations on R and the bootstrap interval, not on
+  the calibrated p.** For the primary sample the E < 50 cut changes
+  little (sigma_sys 0.119, p = 0.71).
+- **Sensitivity on tuning nights**: with a total sd of about
+  sqrt(0.068² + 0.096²) = 0.12, a 3σ result needs a deficit of about
+  35%. On the main sample the bootstrap term shrinks with the number of
+  nights; `sigma_sys` need not, and if it stays near 0.096 the 3σ floor
+  is about 29% however much data is added.
+
 ## Caveats
 
 - **C2 isolation is tuning-nights-only** (neighbours on main-sample

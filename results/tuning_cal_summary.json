@@ -1,0 +1,114 @@
+{
+  "tag": "tuning_cal",
+  "primary": {
+    "group": "unexplained_now",
+    "band": "gr",
+    "region": "umbra_42164",
+    "O": 1321.0,
+    "E": 1391.3803613331916,
+    "R": 0.949416878885832,
+    "ci_lo": 0.8187912864443319,
+    "ci_hi": 1.0858018526699411,
+    "boot_sd": 0.06788847659990353,
+    "sigma_sys": 0.09594245959778394,
+    "z_calibrated": -0.4303769746243963,
+    "p_calibrated": 0.6669214418259666,
+    "n_placebos": 12,
+    "p_bootstrap": 0.4502
+  },
+  "open_main": false,
+  "n_boot": 10000,
+  "seed": 20261222,
+  "n_primary_nights": 255,
+  "primary_nights_first_last": [
+    "20180601",
+    "20261207"
+  ],
+  "skipped": {
+    "truncated": [],
+    "no_irsa": [],
+    "no_pids": []
+  },
+  "n_images_cov": 3764533,
+  "n_obsjd_nights_in_cov": 248,
+  "n_oneoff_rows_input": 12053438,
+  "n_survivors": 4527468,
+  "n_survivors_dropped_no_image": 0,
+  "n_sample_rows": 466190,
+  "n_sample_dropped_no_image": 13668,
+  "survivors_per_image": 1.2026639160820214,
+  "group_counts_used": {
+    "asteroid": 4184919,
+    "star": 17907,
+    "train": 15038,
+    "sat_GEO": 2107,
+    "asteroid_now": 4183248,
+    "unexplained_now": 279052
+  },
+  "satlabels": {
+    "nights_with_labels": 255,
+    "matched_raw": 36736,
+    "satlabel_dir": "results/satlabels",
+    "satellite_fraction_of_survivors": 0.0
+  },
+  "astlabels": {
+    "nights_with_labels": 255,
+    "matched_raw": 4208800,
+    "astlabel_dir": "results/astlabels"
+  },
+  "template": {
+    "present": false
+  },
+  "group_counts_survivors_raw": {
+    "asteroid": 4184919,
+    "unexplained": 279052,
+    "satellite": 30552,
+    "star": 17907,
+    "train": 15038
+  },
+  "sample_per_image": 0.12020667636596624,
+  "image_area_share_by_ecl_band": {
+    "0": 0.2174,
+    "1": 0.3528,
+    "2": 0.4299
+  },
+  "flash_share_by_ecl_band": {
+    "asteroid": {
+      "0": 0.7086,
+      "1": 0.2762,
+      "2": 0.0152
+    }
+  },
+  "regions": [
+    "umbra_42164",
+    "dfs_42164",
+    "umbra_8371",
+    "umbra_16371",
+    "umbra_26371",
+    "placebo_p30_umbra_42164",
+    "placebo_m30_umbra_42164",
+    "placebo_p30_dfs_42164",
+    "placebo_m30_dfs_42164"
+  ],
+  "strata_base": [
+    "fid",
+    "magbin",
+    "gal_band",
+    "year"
+  ],
+  "strata_eclband": [
+    "fid",
+    "magbin",
+    "gal_band",
+    "year",
+    "ecl_band"
+  ],
+  "caveats": [
+    "C2 isolation counted over selected nights only (incomplete before the freeze).",
+    "Satellite and current-catalogue asteroid labels come from run_satlabel.py / run_astlabel.py files.",
+    "Night for bootstrap/strata is the IRSA obsjd night inherited via pid, flashes inherit image stratum.",
+    "sample_all uses every sample.parquet row with no cuts, as the all-alerts control."
+  ],
+  "seconds": 1757.9,
+  "command": "nice -n 15 ionice -c3 .venv/bin/python src/run_shadow_test.py --root . --tag tuning_cal --n-boot 10000 --coverage-cache results/coverage_tuning_cal.parquet"
+}
