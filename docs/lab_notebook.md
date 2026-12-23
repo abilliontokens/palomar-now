@@ -96,3 +96,9 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - The new unexplained group (`unexplained_now`), within-night estimator, GEO umbra: **R = 0.768 [0.652, 0.933], p = 0.0086** on tuning nights; 2026 alone 0.65.
   - Same estimator, controls: trains 0.16 (DFS 0, i.e. 0 observed vs 75 expected); stars 1.05 [0.86, 1.25]; known asteroids 1.31 (opposition excess).
 - Before the freeze, `ControlCheck` measures whether the proximity labels themselves remove more flashes inside the shadow (time-shifted labelling), plus placebos, satellite classes and the deficit's dependence on altitude, magnitude and year. This tuning-night result is not a confirmatory finding; the main sample decides.
+- **Server outage and memory limits (2026-12-22/23).** `ubuntu-shared` stopped responding for several hours (ping lost, SSH timed out) and was power-cycled by the owner. The cause was memory exhaustion on the shared box: our labelling and test runs (up to 8 workers at 2–5 GB each) on top of the CI jobs. Changes:
+  - **Swap:** added `/swapfile-pn`, 30 GB, persistent in `/etc/fstab`. Total swap is now 53 GB (existing 8 GB `/swapfile` and 16 GB `/swapfile-silo` unchanged); `vm.swappiness` is 10.
+  - **Memory caps:** every job now runs through `src/jobs.sh` in its own systemd scope with a hard `MemoryMax` (alerts 8G, tlesnap 6G, others 2G) and `MemorySwapMax` 1G; `src/jobs.sh run <name> <mem> -- <cmd>` does the same for ad-hoc jobs. Tested: a 400 MB allocation in a 200M scope with no swap allowance is killed by the kernel, and only that scope is affected.
+  - **Back-off:** the streamer and both labellers wait before each night while `MemAvailable` < 8 GB (`diskguard.wait_for_memory`).
+  - **Workers:** default workers lowered to 4.
+  - **Restart:** the alert stream restarted from 998 finished nights, at 356 MB in use.
