@@ -28,7 +28,8 @@ cmd_for() {
              echo "(cd src && nice -n 15 ionice -c3 ../$PY -m tle_store build --tle-dir ../data/tle --out ../data/tle_snapshots --start 2018-05-31 --end $end)" ;;
     # After the freeze (Amendment 2): asteroid then satellite labels for every finished night.
     # Resumable; rerun once the alert download is complete.
-    labels) echo "OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --build-refs --workers 3 && OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 3 && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2" ;;
+    # kete labelling: 3 workers hit the 12G cap (OOM-killed 2026-12-23), so 2.
+    labels) echo "OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 2 && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2" ;;
     *) echo "unknown job $1" >&2; return 1 ;;
   esac
 }
