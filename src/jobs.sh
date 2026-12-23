@@ -44,10 +44,10 @@ jobs_of() { if [ "$1" = all ]; then echo alerts irsa tle; else echo "$1"; fi; }
 launch() {
   local name=$1 mem=$2 cmd=$3
   if tmux has-session -t "pn-$name" 2>/dev/null; then echo "pn-$name already running"; return; fi
-  local scope="sudo -n systemd-run --scope --quiet --unit=pn-$name-$(date +%s)
-    -p MemoryMax=$mem -p MemorySwapMax=${PN_SWAP_MAX:-1G}
-    --uid=$(id -u) --gid=$(id -g) --working-directory=$PWD
-    --setenv=HOME=$HOME --setenv=PATH=$PATH"
+  local scope="sudo -n systemd-run --scope --quiet --unit=pn-$name-$(date +%s)"
+  scope+=" -p MemoryMax=$mem -p MemorySwapMax=${PN_SWAP_MAX:-1G}"
+  scope+=" --uid=$(id -u) --gid=$(id -g) --working-directory=$PWD"
+  scope+=" --setenv=HOME=$HOME --setenv=PATH=$PATH"
   tmux new-session -d -s "pn-$name" "$scope bash -c $(printf %q "$cmd") >> logs/$name.console 2>&1"
   echo "started pn-$name (MemoryMax=$mem)"
 }
@@ -68,7 +68,7 @@ case "${1:-status}" in
     done ;;
   status)
     tmux ls 2>/dev/null | grep '^pn-' || echo "no pn- sessions"
-    systemctl list-units --type=scope --no-legend 'pn-*' 2>/dev/null | while read -r unit _; do
+    systemctl list-units --type=scope --state=active --plain --no-legend 'pn-*' 2>/dev/null | while read -r unit _; do
       echo "$unit memory $(systemctl show -p MemoryCurrent --value "$unit" | numfmt --to=iec) of $(systemctl show -p MemoryMax --value "$unit" | numfmt --to=iec)"
     done
     free -g | sed -n 1,3p
