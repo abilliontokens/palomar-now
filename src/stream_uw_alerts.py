@@ -15,7 +15,7 @@ Image cutouts are not kept (about 28 KB per alert, ~4 TB for all one-offs); surv
 Phase 4 cuts get cutouts from Fink or the IRSA image service.
 
 Usage (server):
-    nice -n 15 ionice -c3 .venv/bin/python src/stream_uw_alerts.py --nights all --workers 6
+    src/jobs.sh start alerts      # tmux + memory-capped systemd scope, 4 workers
     .venv/bin/python src/stream_uw_alerts.py --nights 20240115 --limit-alerts 50000   # pilot
 """
 from __future__ import annotations
@@ -113,7 +113,7 @@ class RowBuffer:
     """Collects row dicts and converts them to Arrow every BATCH rows, so a night's one-offs
     (~100k rows of ~110 fields) stay compact in memory instead of living as Python dicts."""
 
-    BATCH = 20_000
+    BATCH = 5_000
 
     def __init__(self):
         self.rows: list[dict] = []
@@ -144,6 +144,7 @@ def process_night(night: str, limit_alerts: int | None = None) -> dict:
     if (out / "done.json").exists():
         return json.loads((out / "done.json").read_text())
     diskguard.ensure_room(EXPECTED_NIGHT_BYTES)
+    diskguard.wait_for_memory()
     out.mkdir(parents=True, exist_ok=True)
     url = f"{BASE_URL}ztf_public_{night}.tar.gz"
     t0 = time.time()
@@ -251,7 +252,7 @@ def _worker(night: str) -> tuple[str, dict | str]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--nights", default="all", help="'all', comma list, or YYYYMMDD-YYYYMMDD range")
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit-alerts", type=int, default=None, help="pilot: stop each night early, no done marker")
     args = ap.parse_args()
     LOG_DIR.mkdir(exist_ok=True)

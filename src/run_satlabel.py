@@ -73,13 +73,14 @@ def alt_class(alt_km: float) -> str:
 _G: dict = {}
 
 
-def _init_worker(root: str, neigh: dict, tle_dir: str, out_dir: str, overwrite: bool) -> None:
+def _init_worker(root: str, neigh: dict, tle_dir: str, out_dir: str, overwrite: bool, shift_hours: float = 0.0) -> None:
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     _G["root"] = Path(root)
     _G["neigh"] = neigh
     _G["tle_dir"] = tle_dir
     _G["out_dir"] = Path(out_dir)
     _G["overwrite"] = overwrite
+    _G["shift_hours"] = float(shift_hours)
     _G["store"] = None
     _G["matchers"] = {}
 
@@ -178,6 +179,9 @@ def label_night(night: str) -> dict:
     out_path = out_dir / f"{night}.parquet"
     if out_path.exists() and not _G.get("overwrite"):
         return {"night": night, "status": "skipped", "survivors": 0, "matched": 0}
+    import diskguard
+
+    diskguard.wait_for_memory()
     t0 = time.time()
     alerts = root / "data" / "alerts"
     path = alerts / night / "oneoff.parquet"
@@ -207,10 +211,11 @@ def label_night(night: str) -> dict:
             exptime_s = float(np.nanmedian(exptimes)) if np.isfinite(exptimes).any() else 30.0
             if not np.isfinite(exptime_s) or exptime_s <= 0:
                 exptime_s = 30.0
-            jd_mid = float(jd_start) + exptime_s / 2.0 / 86400.0
+            jd_start_s = float(jd_start) + float(_G.get("shift_hours", 0.0)) / 86400.0
+            jd_mid = jd_start_s + exptime_s / 2.0 / 86400.0
             try:
                 matcher = _matcher(jd_mid)
-                m = _fast_match(matcher, float(jd_start), exptime_s,
+                m = _fast_match(matcher, jd_start_s, exptime_s,
                                   grp["ra"].to_numpy(dtype=float),
                                   grp["dec"].to_numpy(dtype=float))
             except Exception as exc:  # keep night resumable/output complete
@@ -260,10 +265,13 @@ def main(argv=None) -> int:
     ap.add_argument("--nights", nargs="*", default=None)
     ap.add_argument("--out-dir", default=None, help="default <root>/results/satlabels")
     ap.add_argument("--tle-dir", default=None, help="default <root>/data/tle_snapshots")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--open-main", action="store_true",
                     help="allow main-sample nights (only after the freeze)")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--shift-hours", type=float, default=0.0,
+                    help="shift exposure times by this many hours for the matcher only "
+                         "(chance-coincidence measurement; positions unchanged)")
     args = ap.parse_args(argv)
 
     from run_shadow_test import select_primary_nights
@@ -298,7 +306,7 @@ def main(argv=None) -> int:
     t0 = time.time()
     with ctx.Pool(processes=max(1, args.workers), maxtasksperchild=4,
                   initializer=_init_worker,
-                  initargs=(str(root), neigh_dict, tle_dir, str(out_dir), bool(args.overwrite))) as pool:
+                  initargs=(str(root), neigh_dict, tle_dir, str(out_dir), bool(args.overwrite), float(args.shift_hours))) as pool:
         for res in pool.imap_unordered(_label_night_entry, todo):
             results.append(res)
             print(res, flush=True)

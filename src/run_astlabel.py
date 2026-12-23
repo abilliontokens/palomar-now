@@ -601,6 +601,9 @@ def label_night(night: str) -> dict:
     params = _G["params"]
     if out_path.exists() and not _G.get("overwrite"):
         return {"night": night, "status": "skipped", "survivors": 0, "matched": 0}
+    import diskguard
+
+    diskguard.wait_for_memory()
     t0 = time.time()
     alerts = root / "data" / "alerts"
     path = alerts / night / "oneoff.parquet"
@@ -634,7 +637,7 @@ def label_night(night: str) -> dict:
                                   irsa_ex["exptime"].to_numpy(dtype=float)))
     exptime = np.array([exptime_by_pid.get(p, 30.0) for p in survivors["pid"].to_numpy()], dtype=float)
     exptime = np.where(np.isfinite(exptime) & (exptime > 0), exptime, 30.0)
-    jd_mid_all = survivors["jd"].to_numpy(dtype=float) + exptime / 2.0 / 86400.0
+    jd_mid_all = survivors["jd"].to_numpy(dtype=float) + exptime / 2.0 / 86400.0 + float(params.get("time_shift_days", 0.0))
 
     n = len(survivors)
     best_offset = np.full(n, np.nan)
@@ -764,7 +767,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cat-dir", default=None, help="default <root>/data/astcatalogue")
     ap.add_argument("--ref-dir", default=None, help="default <root>/data/astrefstates")
     ap.add_argument("--out-dir", default=None, help="default <root>/results/astlabels")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--chunk-size", type=int, default=200_000)
     ap.add_argument("--ref-step-days", type=float, default=91.0)
     ap.add_argument("--bin-hours", type=float, default=1.0)
@@ -773,6 +776,9 @@ def main(argv=None) -> int:
     ap.add_argument("--open-main", action="store_true",
                     help="allow main-sample nights (only after the freeze)")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--time-shift-days", type=float, default=0.0,
+                    help="shift exposure mid-times by this many days for labelling only "
+                         "(chance-coincidence measurement; positions unchanged)")
     ap.add_argument("--prepare-catalogue", action="store_true",
                     help="download/cache the catalogue and build state chunks, then exit")
     ap.add_argument("--build-refs", action="store_true",
@@ -821,7 +827,8 @@ def main(argv=None) -> int:
         return 0
 
     params = {"bin_hours": args.bin_hours, "preselect_deg": args.preselect_deg,
-              "match_radius_arcsec": args.match_radius_arcsec}
+              "match_radius_arcsec": args.match_radius_arcsec,
+              "time_shift_days": float(args.time_shift_days)}
     import multiprocessing as mp
 
     ctx = mp.get_context("fork")

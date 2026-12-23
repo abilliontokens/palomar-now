@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Start, stop and inspect the long-running Palomar Now jobs on the server.
-# Each job runs in its own tmux session named pn-<job>; every job is resumable, so stop/start
-# loses at most the units in flight.
-#   src/jobs.sh start alerts|irsa|tle|all
-#   src/jobs.sh stop  alerts|irsa|tle|all
+#
+# Every job runs in its own tmux session named pn-<job> AND inside its own systemd scope
+# (pn-<job>.scope) with a hard memory cap. If a job outgrows its cap the kernel kills that job
+# only; it can no longer push the shared server into swap thrashing (2026-12-22 outage).
+# Every job is resumable, so stop/start loses at most the units in flight.
+#
+#   src/jobs.sh start alerts|irsa|tle|tlesnap|all
+#   src/jobs.sh stop  <job>|all
+#   src/jobs.sh run   <name> <mem> -- <command...>   # any ad-hoc heavy job, e.g. 6G
 #   src/jobs.sh status
+#
+# Caps (MemoryMax per job; swap use per job limited to PN_SWAP_MAX, default 1G) are below.
 set -u
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
@@ -12,7 +19,7 @@ mkdir -p logs
 
 cmd_for() {
   case "$1" in
-    alerts) echo "nice -n 15 ionice -c3 $PY src/stream_uw_alerts.py --nights all --workers ${PN_WORKERS:-6}" ;;
+    alerts) echo "nice -n 15 ionice -c3 $PY src/stream_uw_alerts.py --nights all --workers ${PN_WORKERS:-4}" ;;
     irsa)   echo "nice -n 15 $PY src/fetch_irsa_meta.py --start 2018-03" ;;
     tle)    echo "nice -n 15 $PY src/fetch_spacetrack.py --start 2021-01-01 && nice -n 15 $PY src/fetch_spacetrack.py --satcat" ;;
     # Day snapshots of the latest TLE per object, through the end of the last gp_history week.
@@ -23,17 +30,36 @@ cmd_for() {
   esac
 }
 
+mem_for() {
+  case "$1" in
+    alerts) echo "${PN_ALERTS_MEM:-8G}" ;;   # ~1-1.5 GB per worker at the busiest nights
+    tlesnap) echo 6G ;;
+    *) echo 2G ;;
+  esac
+}
+
 jobs_of() { if [ "$1" = all ]; then echo alerts irsa tle; else echo "$1"; fi; }
+
+# Launch "$3" in tmux session pn-$1 inside a transient systemd scope capped at $2 of RAM.
+launch() {
+  local name=$1 mem=$2 cmd=$3
+  if tmux has-session -t "pn-$name" 2>/dev/null; then echo "pn-$name already running"; return; fi
+  local scope="sudo -n systemd-run --scope --quiet --unit=pn-$name-$(date +%s)
+    -p MemoryMax=$mem -p MemorySwapMax=${PN_SWAP_MAX:-1G}
+    --uid=$(id -u) --gid=$(id -g) --working-directory=$PWD
+    --setenv=HOME=$HOME --setenv=PATH=$PATH"
+  tmux new-session -d -s "pn-$name" "$scope bash -c $(printf %q "$cmd") >> logs/$name.console 2>&1"
+  echo "started pn-$name (MemoryMax=$mem)"
+}
 
 case "${1:-status}" in
   start)
-    for j in $(jobs_of "${2:?job}"); do
-      if tmux has-session -t "pn-$j" 2>/dev/null; then echo "pn-$j already running"; continue; fi
-      tmux new-session -d -s "pn-$j" "$(cmd_for "$j") >> logs/$j.console 2>&1"
-      echo "started pn-$j"
-    done ;;
+    for j in $(jobs_of "${2:?job}"); do launch "$j" "$(mem_for "$j")" "$(cmd_for "$j")"; done ;;
+  run)
+    name=${2:?name}; mem=${3:?mem}; shift 3; [ "${1:-}" = "--" ] && shift
+    launch "$name" "$mem" "$*" ;;
   stop)
-    for j in $(jobs_of "${2:?job}"); do
+    for j in $(if [ "${2:?job}" = all ]; then tmux ls -F '#S' 2>/dev/null | sed -n 's/^pn-//p'; else echo "$2"; fi); do
       # Kill the session's process tree (pool workers, curl, gzip) by walking from the pane pid.
       pane=$(tmux list-panes -t "pn-$j" -F '#{pane_pid}' 2>/dev/null) || { echo "pn-$j not running"; continue; }
       pkill -TERM -g "$(ps -o pgid= -p "$pane" | tr -d ' ')" 2>/dev/null
@@ -42,6 +68,10 @@ case "${1:-status}" in
     done ;;
   status)
     tmux ls 2>/dev/null | grep '^pn-' || echo "no pn- sessions"
+    systemctl list-units --type=scope --no-legend 'pn-*' 2>/dev/null | while read -r unit _; do
+      echo "$unit memory $(systemctl show -p MemoryCurrent --value "$unit" | numfmt --to=iec) of $(systemctl show -p MemoryMax --value "$unit" | numfmt --to=iec)"
+    done
+    free -g | sed -n 1,3p
     echo "alerts nights done: $(ls data/alerts/*/done.json 2>/dev/null | wc -l)"
     echo "irsa chunks done:   $(ls data/irsa_meta/*.parquet 2>/dev/null | wc -l)"
     echo "tle windows done:   $(ls data/tle/gp_history/*.tle.gz 2>/dev/null | wc -l)"

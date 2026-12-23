@@ -8,12 +8,16 @@ Cap comes from PALOMAR_DISK_CAP_GB (default: 200 on Linux/server, 100 on Windows
 New downloads are refused once usage would pass 95% of the cap (plan rule 7), leaving headroom
 for derived tables written during processing.
 Download scripts call `ensure_room(expected_bytes)` before each batch.
+
+`wait_for_memory()` is the RAM counterpart: workers call it before starting a unit of work and
+wait while the shared server has less than PN_MIN_FREE_GB (default 8) of available memory.
 """
 from __future__ import annotations
 
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +55,26 @@ def ensure_room(expected_bytes: int = 0, root: Path = ROOT) -> int:
             f"{REFUSE_FRACTION:.0%} of cap ({limit / 1024**3:.0f} GB)"
         )
     return limit - used - expected_bytes
+
+
+def available_memory_gb() -> float | None:
+    """MemAvailable from /proc/meminfo in GiB; None where /proc is absent (Windows)."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1024**2
+    except OSError:
+        return None
+    return None
+
+
+def wait_for_memory(min_gb: float | None = None, poll_s: float = 30.0) -> None:
+    """Block until the machine has at least min_gb of available memory, so jobs back off
+    instead of adding pressure while other users' jobs need the RAM."""
+    need = float(os.environ.get("PN_MIN_FREE_GB", 8)) if min_gb is None else min_gb
+    while (avail := available_memory_gb()) is not None and avail < need:
+        time.sleep(poll_s)
 
 
 def main() -> int:
