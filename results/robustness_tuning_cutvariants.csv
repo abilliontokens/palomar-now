@@ -1,0 +1,9 @@
+cut_variant,drb_min,fwhm_lo,fwhm_hi,c2_radius,c7,loosens,n_survivors_gr,n_survivors_without_labels,n_unexplained_now_gr,runnable,reason
+base,0.5,0.6,1.6,1.5,True,False,4125161,0,247622.0,True,
+c3_drb0.4,0.4,0.6,1.6,1.5,True,True,4157069,30716,,False,"30716 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here"
+c3_drb0.6,0.6,0.6,1.6,1.5,True,False,4094704,0,223247.0,True,
+c5_0.7-1.5,0.5,0.7,1.5,1.5,True,False,3917292,0,223823.0,True,
+c5_0.5-1.7,0.5,0.5,1.7,1.5,True,True,4228379,99491,,False,"99491 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here"
+c2_r1.0,0.5,0.6,1.6,1.0,True,True,0,0,,False,"no C2 table for radius 1.0"" at data/c2_r1.0 (build: src/build_c2.py --radius-arcsec 1.0 --out-dir data/c2_r1.0)"
+c2_r2.0,0.5,0.6,1.6,2.0,True,False,4088437,0,247251.0,True,
+noC7,0.5,0.6,1.6,1.5,False,True,4588991,451526,,False,"451526 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here"
