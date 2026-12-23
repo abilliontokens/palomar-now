@@ -102,3 +102,12 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - **Back-off:** the streamer and both labellers wait before each night while `MemAvailable` < 8 GB (`diskguard.wait_for_memory`).
   - **Workers:** default workers lowered to 4.
   - **Restart:** the alert stream restarted from 998 finished nights, at 356 MB in use.
+- **Final tuning checks** (`docs/control_check_tuning.md`, Final checks):
+  - Proximity labels remove flashes equally inside and outside the shadow (expected R with no signal: 1.0004 in the umbra).
+  - The tuning-night deficit of `unexplained_now` (0.77) comes mostly from i-band data, which the public stream has only in 2025–26: i band 0.56, g+r 0.95. Four nights in Feb–Mar 2026 contribute most of it.
+  - The deficit grows with altitude (0.98 at 8,371 km to 0.77 at 42,164 km), so it does not look like low-orbit glints.
+  - The −30° placebo fails (1.32 [1.11, 1.54]): the estimator has systematic scatter that the night bootstrap misses.
+- **Decisions (owner away; conservative choices, recorded for Amendment 2):**
+  - The primary sample is restricted to g and r; i band is a secondary result. This was decided on tuning data, but it moves the tuning estimate toward 1, not toward a signal.
+  - Significance will include a systematic term estimated from a grid of 12 placebo regions (ecliptic-longitude offsets ±20° to ±120°), computed on the main sample itself. The method is being implemented and tested on tuning nights.
+  - The tuning-night "deficit" is not a finding.
