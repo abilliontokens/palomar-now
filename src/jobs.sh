@@ -29,10 +29,11 @@ cmd_for() {
     # C2 isolation counts for every finished night -> data/c2 (build_c2.py). Not resumable: rerun
     # whole after new nights arrive; the label/shadow runners refuse nights missing from its manifest.
     c2) echo "nice -n 15 ionice -c3 $PY src/build_c2.py" ;;
-    # After the freeze (Amendment 2): asteroid then satellite labels for every finished night.
-    # Needs data/c2 (job c2) first. Resumable; rerun once the alert download is complete.
+    # After the freeze (Amendment 2): rebuild data/c2, then asteroid and satellite labels for
+    # exactly the nights in its manifest (the download keeps adding nights; the labellers refuse
+    # nights missing from the manifest). Resumable; rerun until the download is complete.
     # kete labelling: 3 workers hit the 12G cap (OOM-killed 2026-12-23), so 2.
-    labels) echo "OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 2 && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2" ;;
+    labels) echo "nice -n 15 ionice -c3 $PY src/build_c2.py && N=\$($PY -c 'import json; print(\" \".join(json.load(open(\"data/c2/_manifest.json\"))[\"nights\"]))') && OMP_NUM_THREADS=1 nice -n 15 ionice -c3 $PY src/run_astlabel.py --open-main --workers 2 --nights \$N && nice -n 15 ionice -c3 $PY src/run_satlabel.py --open-main --workers 2 --nights \$N" ;;
     *) echo "unknown job $1" >&2; return 1 ;;
   esac
 }
