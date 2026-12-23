@@ -139,3 +139,74 @@ The evidence for each item is in the file named. None used main-sample candidate
 7. **Truncated nights (section 2).** Some UW tarballs contain a tar archive cut off partway, for example 20200211: GNU `tar` stops after 103,241 of its members although the gzip download is complete. These nights are flagged `truncated` and excluded from the primary analysis, both the flashes and the images. Including them is reported as a sensitivity check. Evidence: lab notebook.
 
 Still open before the cuts are frozen: C3 in the `drb` era (the `drb` field is absent before 2019-06-06), and the final tuning-night cut-flow with these changes. They are fixed in Amendment 2, which freezes every threshold.
+
+### Amendment 2 (2026-12-23): the freeze
+
+Every item below was decided using tuning nights and image-level data only. No main-sample candidate data has been read. The owner was away and asked for the work to continue without waiting; the choices below are the conservative options, and the evidence is in `docs/control_check_tuning.md` (sections Attribution, Final checks, Placebo calibration), `docs/asteroid_relabel.md`, `docs/movers.md` and the lab notebook. After this commit the pipeline runs once on the main sample; any change after that is a reported deviation, with the result before and after.
+
+**A. Cuts (section 4, all frozen)**
+
+| Cut | Frozen rule |
+|---|---|
+| C1 | `isdiffpos` t/1 and packet `ndethist == 1` |
+| C2 | no other kept alert (packet `ndethist <= 2`, any filter, field or night 2018–2026) within 1.5″ |
+| C3 | `drb >= 0.5` where `drb` exists, else `rb >= 0.55` (unchanged; in the `drb` era it keeps 99.1% of known asteroids) |
+| C4 | `nbad == 0`, `mindtoedge >= 20` px |
+| C5 | `0.6 × seeing_px <= fwhm <= 1.6 × seeing_px`, `elong <= 1.5` (Amendment 1) |
+| C6 | Fink `distnr/magnr` locus rule |
+| C7 | IRSA `infobits == 0` |
+
+**B. Group labels (priority order: train, satellite, asteroid, star)**
+- **train:** port of Fink's tracklet finder on the `rb >= 0.55` pool (Amendment 1).
+- **satellite:** Amendment 1 thresholds, with TLEs taken as of the start of each 12-hour block (at most 12 h older than exact as-of). Labelling runs with at most 2 workers in an 8 GB scope.
+- **asteroid:** alert `ssdistnr` in [0, 10″], **or** a known object within 10″ at mid-exposure in today's catalogue. Today's catalogue is MPCORB plus comets downloaded 2026-12-22 (1,603,921 objects), propagated with kete 3.3.0 (`src/run_astlabel.py`). The second criterion was added because the alert-time label misses known, mostly numbered, asteroids on some nights (40,833 flashes on tuning nights), which produced a spurious in-shadow excess.
+- **star:** (`distpsnr1` in [0, 1.5″] and `sgscore1 >= 0.5`) or `neargaia` in [0, 1.5″].
+- **unexplained:** none of the above.
+- Measured with time-shifted labels, all proximity labels remove flashes equally inside and outside the shadow (expected R with no signal 1.0004).
+- The moving-object pair label (`src/movers.py`) is not used to remove flashes, because its chance rate differs by region (68% in the umbra, 49% outside). The ≥3-epoch tracklet label only ranks Q3 candidates.
+
+**C. Nights and images**
+- Excluded from the primary analysis: truncated nights; nights without IRSA image metadata (IRSA had published nothing after mid-Oct 2026 by 2026-12-22; the chunks from 2026-10-b onward are re-fetched right before the main run); nights lacking satellite or asteroid label files. The runner refuses to run otherwise.
+- Image area per region: the 7 × 7 midpoint grid (Amendment 1).
+- **Strata:** filter × 0.5-mag `maglimit` bin × Galactic-latitude band × year × **ecliptic-latitude band** (|β| < 10°, 10–30°, > 30°) × **night**. This is the within-night estimator `eclnight` (`shadow_stat.within_night_ratio`). Ecliptic bands were needed: without them, known asteroids give R = 5.0. The night stratum makes R insensitive to night-to-night rate changes.
+
+**D. Primary test (replaces section 7's single confirmatory test)**
+- **Sample:** unexplained one-off flashes in the **g and r** bands.
+  - The i band appears in the public stream only in 2025–26. On tuning nights it carried most of an unexplained deficit (i: R = 0.56; g+r: 0.95), concentrated on four nights. Its behaviour is not understood, so it is reported as a secondary result.
+  - This restriction was chosen after seeing tuning data. It moves the tuning estimate toward 1, not toward a signal.
+- **Region:** geometric umbra at 42,164 km.
+- **Statistic:** R = O/E with the within-night estimator and a 10,000-replicate night bootstrap.
+- **Systematic term:** the same estimator in 12 placebo regions (the anti-solar direction rotated by ±20°, ±30°, ±45°, ±60°, ±90° and ±120° in ecliptic longitude), computed on the main sample. σ_sys² = max(0, var(R_placebo) − mean(bootstrap variance of R_placebo)).
+  - The tuning nights showed scatter between placebo regions well beyond the bootstrap (the −30° placebo gave 1.32 [1.11, 1.54]); σ_sys was 0.096 there.
+- **Detection:** a deficit (or excess) is claimed only if **both** tests below give p < 0.0027 (3σ, two-sided) with the same sign (`shadow_stat.calibrated_significance`):
+  1. against 1: z = (R − 1) / sqrt(boot_var + σ_sys²);
+  2. against the placebos: z_c = (R − mean R_placebo) / sqrt(boot_var + σ_sys² + var(R_placebo)/12).
+  - Both are required because the placebos average above 1 (1.10 for g+r on tuning nights), and neither reference level alone is beyond dispute.
+- **Tuning-night values:** R = 0.949 [0.82, 1.09]; z = −0.43 (p = 0.67); z_c = −1.19 (p = 0.23). There is no deficit in the tuning sample.
+- **Sensitivity:** with σ_sys ≈ 0.1, a 3σ result needs a deficit of roughly 30% or more, whatever the sample size. This limit is stated with the result.
+
+**E. Secondary results (reported, no claims attached)**
+- The same test in the DFS and at radii 8,371, 16,371 and 26,371 km.
+- i band alone, and g+r+i.
+- Per year.
+- All one-off flashes (the POSS-I-style test, all groups together).
+- The sensitivity variants of section 7, and including truncated nights.
+- The asteroid-template ratio D is dropped: it was about 0.66 for every group, including stars and the all-alert sample, so it measured the asteroid opposition excess rather than anything about the target.
+
+**F. Controls (replace section 8's table)**
+
+These are judged on R and its bootstrap interval, not on the calibrated p: placebo regions with almost no expected flashes inflate σ_sys for sparse groups. The tuning-night value is given in brackets.
+
+| Control | Expectation |
+|---|---|
+| train | DFS R < 0.25 and umbra bootstrap interval below 1 (tuning: DFS 0 observed vs 66 expected; umbra 0.09) |
+| GEO-matched satellites | DFS R < 0.5 (tuning: 0.18) |
+| star | calibrated tests both p > 0.0027 (tuning: R 1.08) |
+| known asteroids | R > 1, the opposition excess (tuning: 1.30) |
+
+If train, star or GEO-satellite behaves otherwise, the method is treated as broken, the cause is found and reported, and Q2 is not stated until it is fixed.
+
+**G. Q3**
+- Every unexplained flash (all bands) inside the DFS at 42,164 km gets a dossier.
+- Candidates are ranked by: ≥3-epoch mover tracklet (likely an asteroid, low priority); Tier 2 rules of section 9; and depth inside the shadow.
+- A Gaia DR3 cross-match is part of every dossier.

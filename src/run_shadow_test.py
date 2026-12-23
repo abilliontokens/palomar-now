@@ -427,6 +427,7 @@ def calibration_rows(images_cov, groups, n_boot: int, seed: int) -> tuple[pd.Dat
                                "p_bootstrap": real["p_two_sided"]})
                 print(f"calibrated {gname} {band} {kind}: R={real['R']:.3f} sigma_sys={cal['sigma_sys']:.3f} "
                       f"z={cal['z_calibrated']:.2f} p={cal['p_calibrated']:.4f} "
+                      f"placebo mean={cal['placebo_mean']:.3f} z_c={cal['z_centred']:.2f} p_c={cal['p_centred']:.4f} "
                       f"(bootstrap p={real['p_two_sided']:.4f})", flush=True)
     return pd.DataFrame(regions), pd.DataFrame(signif)
 

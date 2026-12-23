@@ -231,3 +231,19 @@ def test_calibrated_significance_adds_only_excess_placebo_scatter():
     # Empty placebo regions (no expected flashes) are ignored, not propagated as NaN.
     gap = ss.calibrated_significance(R, boot_sd**2, np.r_[quiet, np.nan], np.r_[var, np.nan])
     assert gap["n_placebos"] == 12 and gap["p_calibrated"] == res["p_calibrated"]
+
+
+def test_centred_significance_measures_shadow_against_placebo_level():
+    # Placebos sit at 1.10 (estimator bias shared by all regions); the shadow region at 1.10
+    # is not a deficit against the placebos, although it differs from 1.
+    rng = np.random.default_rng(6)
+    boot_sd = 0.02
+    plac = 1.10 + boot_sd * rng.standard_normal(12)
+    var = np.full(12, boot_sd**2)
+    same = ss.calibrated_significance(1.10, boot_sd**2, plac, var)
+    assert abs(same["z_centred"]) < 1.0 < abs(same["z_calibrated"])
+    assert same["placebo_mean"] == pytest.approx(plac.mean())
+    low = ss.calibrated_significance(0.90, boot_sd**2, plac, var)
+    expected_sd = np.sqrt(boot_sd**2 + low["sigma_sys"] ** 2 + np.var(plac, ddof=1) / 12)
+    assert low["z_centred"] == pytest.approx((0.90 - plac.mean()) / expected_sd)
+    assert low["p_centred"] < 1e-6

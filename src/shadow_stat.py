@@ -358,8 +358,13 @@ def calibrated_significance(R: float, boot_var: float, placebo_R, placebo_var) -
     ``sigma_sys^2 = max(0, var(R_placebo) - mean(boot_var_placebo))`` over
     the placebo regions (sample variance, ddof=1): the scatter between
     same-size control regions that the night bootstrap does not explain.
-    ``z = (R - 1) / sqrt(boot_var + sigma_sys^2)``, two-sided Gaussian p.
-    Placebos with non-finite R or variance are dropped.
+
+    Two tests (preregistration Amendment 2 requires both to pass):
+    - against 1: ``z = (R - 1) / sqrt(boot_var + sigma_sys^2)``;
+    - against the placebos: ``z_centred = (R - mean(R_placebo)) /
+      sqrt(boot_var + sigma_sys^2 + var_mean)``, where ``var_mean`` is the
+      variance of the placebo mean, ``var(R_placebo, ddof=1) / n``.
+    Two-sided Gaussian p for each. Placebos with non-finite R or variance are dropped.
     """
     pr = np.asarray(placebo_R, dtype=float)
     pv = np.asarray(placebo_var, dtype=float)
@@ -367,11 +372,20 @@ def calibrated_significance(R: float, boot_var: float, placebo_R, placebo_var) -
     n = int(ok.sum())
     if n < 2:
         raise ValueError(f"need >=2 finite placebos, got {n}")
-    sys_var = max(0.0, float(np.var(pr[ok], ddof=1) - np.mean(pv[ok])))
+    placebo_var_between = float(np.var(pr[ok], ddof=1))
+    sys_var = max(0.0, placebo_var_between - float(np.mean(pv[ok])))
     total = float(boot_var) + sys_var
-    z = (float(R) - 1.0) / math.sqrt(total) if total > 0 else float("nan")
-    p = math.erfc(abs(z) / math.sqrt(2.0)) if math.isfinite(z) else float("nan")
-    return {"sigma_sys": math.sqrt(sys_var), "z_calibrated": z, "p_calibrated": p, "n_placebos": n}
+    placebo_mean = float(np.mean(pr[ok]))
+    total_c = total + placebo_var_between / n
+
+    def _z_p(delta, var):
+        z = delta / math.sqrt(var) if var > 0 else float("nan")
+        return z, (math.erfc(abs(z) / math.sqrt(2.0)) if math.isfinite(z) else float("nan"))
+
+    z, p = _z_p(float(R) - 1.0, total)
+    zc, pc = _z_p(float(R) - placebo_mean, total_c)
+    return {"sigma_sys": math.sqrt(sys_var), "z_calibrated": z, "p_calibrated": p,
+            "placebo_mean": placebo_mean, "z_centred": zc, "p_centred": pc, "n_placebos": n}
 
 
 
