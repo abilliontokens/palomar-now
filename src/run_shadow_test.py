@@ -105,6 +105,8 @@ def irsa_path(root: Path, night: str) -> Path:
 
 
 def select_primary_nights(root: Path, nights_arg, open_main: bool):
+    import pyarrow.parquet as pq
+
     alerts = root / "data" / "alerts"
     if nights_arg:
         nights = sorted(nights_arg)
@@ -121,6 +123,7 @@ def select_primary_nights(root: Path, nights_arg, open_main: bool):
                 "(pass --open-main only after the preregistration section-11 amendment)"
             )
     primary, skipped = [], {"truncated": [], "no_irsa": [], "no_pids": []}
+    irsa_pids: dict[Path, np.ndarray] = {}
     for n in nights:
         d = alerts / n
         done = d / "done.json"
@@ -132,12 +135,22 @@ def select_primary_nights(root: Path, nights_arg, open_main: bool):
                 trunc = False
         if trunc:
             skipped["truncated"].append(n)
-        elif not irsa_path(root, n).exists():
+            continue
+        irsa = irsa_path(root, n)
+        if not irsa.exists():
             skipped["no_irsa"].append(n)
         elif not (d / "pids.parquet").exists():
             skipped["no_pids"].append(n)
         else:
-            primary.append(n)
+            # A chunk fetched before IRSA published the night exists but holds no row for it.
+            if irsa not in irsa_pids:
+                irsa_pids[irsa] = np.sort(pq.read_table(irsa, columns=["pid"]).column("pid").to_numpy())
+            pids = pq.read_table(d / "pids.parquet", columns=["pid"]).column("pid").to_numpy()
+            have = irsa_pids[irsa]
+            if len(have) and (have[np.searchsorted(have, pids).clip(max=len(have) - 1)] == pids).any():
+                primary.append(n)
+            else:
+                skipped["no_irsa"].append(n)
     return primary, skipped
 
 
