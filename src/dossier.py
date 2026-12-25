@@ -1117,7 +1117,7 @@ def tns_search(client: HttpClient, cand: dict, radius_arcsec: float = 5.0) -> di
             return {"service": "tns", "ok": False, "route": "public", "objects": [],
                     "error": "TNS public search did not return its CSV (blocked or changed page)"}
         if len(lines) > 1:
-            header = lines[0].split(",")
+            header = next(__import__("csv").reader([lines[0]]))
             for ln in lines[1:]:
                 vals = next(__import__("csv").reader([ln]))
                 row = dict(zip(header, vals))
