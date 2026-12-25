@@ -1,0 +1,73 @@
+{
+  "tag": "main",
+  "open_main": true,
+  "n_boot": 10000,
+  "seed": 20261222,
+  "n_primary_nights": 2011,
+  "primary_nights_first_last": [
+    "20180602",
+    "20261025"
+  ],
+  "truncated_candidates": 30,
+  "truncated_used": 0,
+  "n_images": 31842652,
+  "n_candidate_flash_rows": 3114939,
+  "excluded_nights": [],
+  "n_variant_rows": 47,
+  "n_not_run": 6,
+  "not_run": {
+    "C3_drb0.4": "279611 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here",
+    "C5_0.5-1.7": "842788 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here",
+    "C2_r1.0": "no C2 table for radius 1.0\" at data/c2_r1.0 (build: src/build_c2.py --radius-arcsec 1.0 --out-dir data/c2_r1.0)",
+    "sat_dx_x2": "needs d_x of unmatched flashes; satlabels store d_x only for matches within the frozen threshold (relabelling required)",
+    "noC7": "3864149 g+r survivors (not star/train) have no satellite/asteroid label: label files cover only the frozen-cut survivors, and relabelling is not allowed here",
+    "include_truncated": "no truncated night is usable: 30 candidates, lacking e.g. 20191001: satlabels/astlabels; 20191221: satlabels/astlabels; 20200108: satlabels/astlabels"
+  },
+  "selfchecks": {
+    "base": {
+      "apply_cuts": 452,
+      "mine": 452,
+      "identical": true
+    },
+    "c3_drb0.4": {
+      "apply_cuts": 452,
+      "mine": 452,
+      "identical": true
+    },
+    "c3_drb0.6": {
+      "apply_cuts": 452,
+      "mine": 452,
+      "identical": true
+    },
+    "c5_0.7-1.5": {
+      "apply_cuts": 441,
+      "mine": 441,
+      "identical": true
+    },
+    "c5_0.5-1.7": {
+      "apply_cuts": 453,
+      "mine": 453,
+      "identical": true
+    },
+    "c2_r2.0": {
+      "apply_cuts": 451,
+      "mine": 451,
+      "identical": true
+    },
+    "hemi_vs_shadow_stat": true,
+    "night_estimator_vs_shadow_stat": {
+      "R": true,
+      "O": true,
+      "E": true,
+      "ci_lo": true,
+      "ci_hi": true,
+      "boot_var": true,
+      "nights": 5,
+      "flashes": 75
+    }
+  },
+  "seconds": 3938.0,
+  "peak_rss_mb": 6070,
+  "cgroup_peak_mb": 24576,
+  "command": "python src/run_robustness.py --root . --tag main --open-main --coverage-cache results/coverage_main_shadow.parquet"
+}

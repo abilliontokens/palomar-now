@@ -137,3 +137,9 @@ Dated entries. Every install, download, decision, deviation and result goes here
   - **Primary (unexplained, g+r, umbra 42,164 km):** O = 14,280, E = 14,113.0, R = 1.012 [0.962, 1.063], sigma_sys = 0.088; z = 0.13 (p = 0.898), z_c = -0.75 (p = 0.455). The detection rule is not met: no deficit and no excess. A 3-sigma result would have needed a change of about 28%.
   - The placebo regions are uneven: R is 1.16 to 1.22 at -20, -30, -45 and -60 degrees and 1.03 to 1.05 at the matching positive offsets. The cause is not known; sigma_sys carries it.
   - 10,170 unexplained flashes (all bands) lie in the DFS at 42,164 km.
+- **Robustness, main sample (2026-12-25).** `results/robustness_main.csv`. The baseline equals the headline exactly (O 14,280, E 14,113.0, R 1.0118, both z). No variant passes both 3-sigma tests.
+  - Cut and label variants: R 1.004 to 1.016. Odd/even nights 1.011 / 1.013; first/second half 1.021 / 1.007; leave one year out 0.993 to 1.030; |b| > 20 deg 1.027.
+  - Single years 0.87 (2020) to 1.20 (2023); none significant.
+  - Estimators without ecliptic strata give apparent deficits: area only 0.56 (pooled) and 0.61 (within night), hemispheric (1950s-style) 0.51. None passes the calibrated tests, because the placebo regions move the same way. These estimators are biased by the ecliptic concentration of the flashes.
+  - Fake-shadow test: 3 of 12 placebos (-30, -45, -60 deg) have p < 0.05 against 1, none against the other placebos, none below 0.0027. 3 of 12 is more than the 0.6 expected: the negative-side excess is real and unexplained.
+  - Not run, six variants: the four looser cuts/labels (C3 0.4, C5 0.5-1.7, no C7, satellite d_x x2) and truncated nights need labels that do not exist; the 1.0 arcsec isolation table was not built because its extra flashes are unlabelled too.
