@@ -1,431 +1,423 @@
 1
-00:00:00,000 --> 00:00:00,922
+00:00:00,000 --> 00:00:00,740
 Palomar Now.
 
 2
-00:00:00,922 --> 00:00:08,223
+00:00:00,740 --> 00:00:06,597
 The same telescope that photographed the sky in the nineteen-fifties now runs a digital camera.
 
 3
-00:00:08,223 --> 00:00:15,217
+00:00:06,597 --> 00:00:12,207
 We re-ran a famous shadow test on it — and the answer changed when the bookkeeping changed.
 
 4
-00:00:15,217 --> 00:00:22,979
-This is a rough cut: the modern result is still pending, and the slide says so every time it appears.
+00:00:12,207 --> 00:00:15,167
+Here is what the plates and the camera each say.
 
 5
-00:00:22,979 --> 00:00:30,023
+00:00:15,167 --> 00:00:22,508
 In the nineteen-fifties the 48-inch Oschin Schmidt at Palomar carried out the first Palomar Sky Survey.
 
 6
-00:00:30,023 --> 00:00:38,982
+00:00:22,508 --> 00:00:31,846
 On those photographic plates sit short, star-like flashes with no counterpart in modern surveys: the catalogue we use holds 107,875
 
 7
-00:00:38,982 --> 00:00:40,691
+00:00:31,846 --> 00:00:33,628
 transients on 635 plates.
 
 8
-00:00:40,691 --> 00:00:49,924
+00:00:33,628 --> 00:00:43,251
 Villarroel and collaborators argue that some of them are sunlight reflected from objects in orbit — before the first satellite had even
 
 9
-00:00:49,924 --> 00:00:50,334
+00:00:43,251 --> 00:00:43,679
 flown.
 
 10
-00:00:50,334 --> 00:00:53,617
+00:00:43,679 --> 00:00:47,100
 The picture here is schematic, not a plate scan.
 
 11
-00:00:53,617 --> 00:00:55,824
+00:00:47,100 --> 00:00:49,578
 The central evidence is a shadow.
 
 12
-00:00:55,824 --> 00:01:05,055
+00:00:49,578 --> 00:00:59,939
 Earth's shadow at geosynchronous distance should hide reflected sunlight, and the flashes are reported about 30% less frequent inside it —
 
 13
-00:01:05,055 --> 00:01:09,804
+00:00:59,939 --> 00:01:05,270
 22σ against a hemispheric expectation, 7.6σ against a sky-coverage one.
 
 14
-00:01:09,804 --> 00:01:19,169
+00:01:05,270 --> 00:01:15,782
 Critics answer on two fronts: some transients may be emulsion artefacts, and the expected count depends heavily on how plates are weighted —
 
 15
-00:01:19,169 --> 00:01:23,918
+00:01:15,782 --> 00:01:21,113
 only about eleven of 645 plates touch the geosynchronous shadow at all.
 
 16
-00:01:23,918 --> 00:01:33,283
+00:01:21,113 --> 00:01:31,625
 An independent replication counted 499 transients in the shadow against a plate-coverage expectation of 0.78% and a hemispheric one of about
 
 17
-00:01:33,283 --> 00:01:33,617
+00:01:31,625 --> 00:01:32,000
 1.4%.
 
 18
-00:01:33,617 --> 00:01:41,960
+00:01:32,000 --> 00:01:40,213
 ZTF runs the same telescope with a digital camera, so emulsion defects cannot occur, and the shadow geometry is unchanged.
 
 19
-00:01:41,960 --> 00:01:51,125
+00:01:40,213 --> 00:01:49,234
 Satellite glints are known to be there: Karpov and Peloton found about 73,000 glint events from more than 300 satellites, as trains of
 
 20
-00:01:51,125 --> 00:01:59,605
+00:01:49,234 --> 00:01:57,582
 flashes along one satellite track in a single exposure, and later estimated at least 20% of isolated single-frame events are
 
 21
-00:01:59,605 --> 00:02:00,836
+00:01:57,582 --> 00:01:58,794
 satellite-related.
 
 22
-00:02:00,836 --> 00:02:10,410
+00:01:58,794 --> 00:02:08,219
 Space-Track publishes where the tracked objects were, and the pointing history is recorded — so the expected number inside any region can be
 
 23
-00:02:10,410 --> 00:02:11,915
+00:02:08,219 --> 00:02:09,700
 computed, not assumed.
 
 24
-00:02:11,915 --> 00:02:13,583
+00:02:09,700 --> 00:02:11,525
 Here is the geometry.
 
 25
-00:02:13,583 --> 00:02:19,540
+00:02:11,525 --> 00:02:18,041
 The Sun is not a point source, so Earth's shadow is a cone, not a cylinder.
 
 26
-00:02:19,540 --> 00:02:30,423
+00:02:18,041 --> 00:02:29,945
 At the geosynchronous radius, 42,164 km — 35,786 km up — the umbra edge sits 8.43° from the anti-solar axis; a cylinder would give 8.69°,
 
 27
-00:02:30,423 --> 00:02:32,409
+00:02:29,945 --> 00:02:32,117
 and Doherty's cone 8.50°.
 
 28
-00:02:32,409 --> 00:02:41,543
+00:02:32,117 --> 00:02:42,110
 Inside the fully dark shadow, at least 2° inside that edge — closer than 6.43° — refracted light no longer reaches.
 
 29
-00:02:41,543 --> 00:02:45,674
+00:02:42,110 --> 00:02:46,628
 A reflective object crossing this cone must go dark.
 
 30
-00:02:45,674 --> 00:02:47,660
+00:02:46,628 --> 00:02:48,800
 That dimming is the test.
 
 31
-00:02:47,660 --> 00:02:57,439
+00:02:48,800 --> 00:02:57,185
 The anti-solar direction moves through the year, and the survey points near opposition, so its fields sweep through the shadow again and
 
 32
-00:02:57,439 --> 00:02:57,870
+00:02:57,185 --> 00:02:57,554
 again.
 
 33
-00:02:57,870 --> 00:03:00,315
+00:02:57,554 --> 00:02:59,651
 Crucially, we know every pointing.
 
 34
-00:03:00,315 --> 00:03:10,238
+00:02:59,651 --> 00:03:08,158
 For each image we can compute what fraction of its area lay inside the region, in strata of filter, depth, Galactic and ecliptic latitude,
 
 35
-00:03:10,238 --> 00:03:11,317
+00:03:08,158 --> 00:03:09,083
 year and night.
 
 36
-00:03:11,317 --> 00:03:18,723
+00:03:09,083 --> 00:03:15,433
 The expected count is built from where the telescope actually looked — not from an assumed uniform sky.
 
 37
-00:03:18,723 --> 00:03:25,045
+00:03:15,433 --> 00:03:21,155
 A glint train is the same satellite flashing repeatedly as it crosses one exposure.
 
 38
-00:03:25,045 --> 00:03:26,949
+00:03:21,155 --> 00:03:22,879
 The drawing is schematic.
 
 39
-00:03:26,949 --> 00:03:28,700
+00:03:22,879 --> 00:03:24,464
 The measurement is not.
 
 40
-00:03:28,700 --> 00:03:35,783
+00:03:24,464 --> 00:03:30,876
 On the tuning nights, glint trains in the fully dark shadow: 0 / 66.2 observed over expected.
 
 41
-00:03:35,783 --> 00:03:39,515
+00:03:30,876 --> 00:03:34,254
 Reflective things really do vanish in the shadow.
 
 42
-00:03:39,515 --> 00:03:45,532
+00:03:34,254 --> 00:03:39,700
 That is the positive control — the test can see the effect where it must exist.
 
 43
-00:03:45,532 --> 00:03:54,991
+00:03:39,700 --> 00:03:50,151
 The data are the public ZTF alert stream from the University of Washington archive, joined to IRSA image metadata: corners, exposure, filter
 
 44
-00:03:54,991 --> 00:03:59,654
+00:03:50,151 --> 00:03:55,302
 and depth for every quadrant image that could have produced an alert.
 
 45
-00:03:59,654 --> 00:04:08,640
+00:03:55,302 --> 00:04:05,230
 Everything was tuned on 256 primary nights, 2018-06-01 to 2026-12-07 — about ten percent of nights, chosen before the main sample was
 
 46
-00:04:08,640 --> 00:04:09,113
+00:04:05,230 --> 00:04:05,753
 opened.
 
 47
-00:04:09,113 --> 00:04:18,505
+00:04:05,753 --> 00:04:16,129
 Satellite elements come from Space-Track and TLE snapshots, asteroids from the alert's own label plus today's MPC catalogue propagated with
 
 48
-00:04:18,505 --> 00:04:21,275
+00:04:16,129 --> 00:04:19,190
 kete, and stars from Pan-STARRS and Gaia.
 
 49
-00:04:21,275 --> 00:04:25,532
-The main sample stays sealed until the single confirmatory run.
+00:04:19,190 --> 00:04:25,833
+The main sample stayed sealed until the settings were frozen, and was then analysed once.
 
 50
-00:04:25,532 --> 00:04:28,614
-A one-off flash must survive seven frozen cuts.
+00:04:25,833 --> 00:04:31,291
+A one-off flash must survive seven cuts, frozen in advance.
 
 51
-00:04:28,614 --> 00:04:31,695
-The funnel starts at 12,062,533 loose one-offs.
+00:04:31,291 --> 00:04:38,137
+The funnel starts at 12,062,533 candidate detections on the tuning nights.
 
 52
-00:04:31,695 --> 00:04:34,974
-C1, a positive first detection, leaves 10,782,567.
+00:04:38,137 --> 00:04:46,001
+The harshest cut is C3, the real-or-bogus score: it removes 41.1% of what reaches it.
 
 53
-00:04:34,974 --> 00:04:37,137
-C2, isolation, leaves 10,604,911.
+00:04:46,001 --> 00:04:56,084
+It also costs real glints, keeping only 61.1% of known glint-train members, against 99.1% of known asteroids.
 
 54
-00:04:37,137 --> 00:04:46,186
-C3, the real-bogus score, is the harshest: it removes 41.1% of what reaches it, leaving 6,242,469 — and it also costs real glints, keeping
+00:04:56,084 --> 00:05:00,062
+The star-like shape cut, C5, removes 17.1%.
 
 55
-00:04:46,186 --> 00:04:50,644
-only 61.1% of known train members, against 99.1% of known asteroids.
+00:05:00,062 --> 00:05:05,521
+After all seven, 4,528,519 flashes survive, 1.19 per image.
 
 56
-00:04:50,644 --> 00:04:52,939
-C4, clean pixels, leaves 6,212,568.
+00:05:05,521 --> 00:05:07,833
+Every removal is counted.
 
 57
-00:04:52,939 --> 00:04:56,480
-C5, star-like shape, removes 17.1%, leaving 5,153,087.
-
-58
-00:04:56,480 --> 00:04:59,299
-C6, the cosmic-ray locus, leaves 5,022,375.
-
-59
-00:04:59,299 --> 00:05:03,430
-C7, image quality, leaves 4,528,519 survivors — 1.19 per image.
-
-60
-00:05:03,430 --> 00:05:08,085
-Nothing is dropped silently; every removal is recorded in the cut-flow.
-
-61
-00:05:08,085 --> 00:05:15,735
+00:05:07,833 --> 00:05:16,937
 Survivors are labelled, not just counted, in priority order: glint train, satellite, asteroid, star, unexplained.
 
-62
-00:05:15,735 --> 00:05:20,203
+58
+00:05:16,937 --> 00:05:22,255
 On the tuning nights the asteroids dominate at 92.4% of survivors.
 
-63
-00:05:20,203 --> 00:05:26,973
+59
+00:05:22,255 --> 00:05:30,312
 The unexplained group — the only place an unknown population could hide — is 279,201 flashes, 6.17%.
 
-64
-00:05:26,973 --> 00:05:35,435
-Satellite-matched flashes are 0.67% and train members 0.33%; most of the satellite label, we will see, is chance coincidence.
+60
+00:05:30,312 --> 00:05:39,255
+Satellite-matched flashes are 0.67% and train members 0.33%; most of the satellite label is chance coincidence.
 
-65
-00:05:35,435 --> 00:05:40,851
+61
+00:05:39,255 --> 00:05:45,700
 This sample is not a complete census of glints, and we do not pretend otherwise.
 
-66
-00:05:40,851 --> 00:05:47,641
+62
+00:05:45,700 --> 00:05:53,173
 Four control groups have preregistered expectations, measured here on the tuning nights in the umbra.
 
-67
-00:05:47,641 --> 00:05:53,893
+63
+00:05:53,173 --> 00:06:00,053
 Glint trains: R of 0.089 — expected far below one, because reflected sunlight dies in shadow.
 
-68
-00:05:53,893 --> 00:05:56,851
+64
+00:06:00,053 --> 00:06:03,309
 Catalogued GEO satellites: 0.435, below one.
 
-69
-00:05:56,851 --> 00:06:03,573
+65
+00:06:03,309 --> 00:06:10,707
 Stars: 1.084, interval 0.884 to 1.301 — stars should not care about Earth's shadow, and they do not.
 
-70
-00:06:03,573 --> 00:06:11,304
+66
+00:06:10,707 --> 00:06:19,216
 Known asteroids: 1.298, above one, because the survey points at opposition where main-belt asteroids are brightest.
 
-71
-00:06:11,304 --> 00:06:19,169
+67
+00:06:19,216 --> 00:06:27,872
 And the labelling itself removes flashes equally inside and outside, so the procedure does not manufacture a deficit.
 
-72
-00:06:19,169 --> 00:06:23,404
+68
+00:06:27,872 --> 00:06:32,533
 Where we know the answer, the machinery gives the right answer.
 
+69
+00:06:32,533 --> 00:06:35,485
+Now the nineteen-fifties catalogue.
+
+70
+00:06:35,485 --> 00:06:46,281
+Here each plate is expected to contribute in proportion to its own number of flashes, and to the part of it that lies in shadow.
+
+71
+00:06:46,281 --> 00:06:48,643
+Observed in the shadow: 498.
+
+72
+00:06:48,643 --> 00:06:49,992
+Expected: 489.3.
+
 73
-00:06:23,404 --> 00:06:29,727
-Now the same test on the nineteen-fifties catalogue, with the expectation built plate by plate: each plate is expected to contribute in
+00:06:49,992 --> 00:06:53,957
+So R is 1.02, with an interval of 0.91 to 1.36.
 
 74
-00:06:29,727 --> 00:06:33,943
-proportion to its own transient count and the fraction of its footprint inside the shadow.
-
-75
-00:06:33,943 --> 00:06:36,425
-Observed: 498 transients in the geosynchronous umbra.
-
-76
-00:06:36,425 --> 00:06:37,830
-Expected, within-plate: 489.3.
-
-77
-00:06:37,830 --> 00:06:41,859
-So R equals 1.02, with a ninety-five percent plate-bootstrap interval of 0.91 to 1.36.
-
-78
-00:06:41,859 --> 00:06:42,374
+00:06:53,957 --> 00:06:54,884
 No deficit.
 
+75
+00:06:54,884 --> 00:07:02,644
+The earlier deficit comes back if every plate is assumed to carry the average 169.9 flashes.
+
+76
+00:07:02,644 --> 00:07:13,440
+The plates that cover the shadow carry fewer, about 119, so the average creates a shortfall: R of 0.71, or 0.36 for an even sky.
+
+77
+00:07:13,440 --> 00:07:17,067
+And only 10 of 635 touch the shadow at all.
+
+78
+00:07:17,067 --> 00:07:23,329
+Now the modern result, from 2,011 nights that played no part in the tuning.
+
 79
-00:06:42,374 --> 00:06:44,013
-In the fully dark shadow R is 0.90.
+00:07:23,329 --> 00:07:28,005
+In Earth's shadow we counted 14,280 unexplained flashes.
 
 80
-00:06:44,013 --> 00:06:48,650
-Across every time and geometry convention tried, the within-plate ratio stays between 0.90 to 1.06.
+00:07:28,005 --> 00:07:30,427
+The pointings predict 14,113.
 
 81
-00:06:48,650 --> 00:06:55,020
-The deficit from earlier work appears only under other expectations: equal-plate weighting assumes every plate carries the average 169.9
+00:07:30,427 --> 00:07:37,441
+That is R of 1.012, interval 0.962 to 1.063, with a systematic uncertainty of 0.088.
 
 82
-00:06:55,020 --> 00:06:59,142
-transients, but the plates covering the shadow carry a shadow-area-weighted mean of 119.
+00:07:37,441 --> 00:07:41,867
+There is no detected deficit, and no detected excess.
 
 83
-00:06:59,142 --> 00:07:05,652
-Expecting an average count on those plates manufactures a shortfall — R equals 0.71 equal-plate, 0.36 hemispheric, on the same 498 observed
+00:07:41,867 --> 00:07:52,304
+If we ignore where the telescope pointed and assume an even sky, as the early plate analyses did, the same flashes give 0.51.
 
 84
-00:07:05,652 --> 00:07:06,027
-flashes.
+00:07:52,304 --> 00:07:58,400
+That looks like a large deficit, and it comes from the wrong expectation.
 
 85
-00:07:06,027 --> 00:07:12,350
-And the shadow rests on very few plates: 10 of 635 touch it at all, and plate XE422 alone holds 122 of 498 of the in-shadow transients.
+00:07:58,400 --> 00:08:04,788
+We also looked at every unexplained flash in the darkest part of the shadow: 10,170 of them.
 
 86
-00:07:12,350 --> 00:07:17,830
-The observed ratio sits at the 67th percentile of a null where plate times are shuffled within season — unremarkable.
+00:08:04,788 --> 00:08:11,939
+1,467 sit in lines of three or more, but scrambled positions give about 1,420, so most are coincidence.
 
 87
-00:07:17,830 --> 00:07:21,109
-We replicated the earlier count itself: 501 against the published 499.
+00:08:11,939 --> 00:08:13,328
+three lines are not.
 
 88
-00:07:21,109 --> 00:07:21,905
-The counts agree.
+00:08:13,328 --> 00:08:20,479
+Their flashes are evenly spaced, like a spinning object catching the light, and one has seven in a row.
 
 89
-00:07:21,905 --> 00:07:23,404
-The expectation was the dispute.
+00:08:20,479 --> 00:08:25,270
+Another shows up again 34 minutes later, further along the same path.
 
 90
-00:07:23,404 --> 00:07:25,994
-The modern number: numbers pending.
+00:08:25,270 --> 00:08:28,742
+It moves too slowly to be at the distance we test.
 
 91
-00:07:25,994 --> 00:07:34,061
-The main sample has not been opened for the confirmatory run, and this slide stays a placeholder until it is.
+00:08:28,742 --> 00:08:33,880
+Beyond 60,000 to 70,000 kilometres, those sightlines are back in sunlight.
 
 92
-00:07:34,061 --> 00:07:44,348
-For scale only, the same estimator on the tuning nights — method validation, not a result — gives R of 0.949, interval 0.819 to 1.086, from
+00:08:33,880 --> 00:08:39,018
+The likely answer is untracked satellites or rocket stages in high orbits.
 
 93
-00:07:44,348 --> 00:07:47,678
-1,321 observed / 1,391 expected in the umbra.
+00:08:39,018 --> 00:08:45,267
+We found no match in the catalogues we checked, and nothing that needs a light of its own.
 
 94
-00:07:47,678 --> 00:07:58,039
-Whatever the main run gives, it is read against the controls you just saw, the placebo-based systematic of about 0.096 on tuning nights, and
+00:08:45,267 --> 00:08:48,270
+The test has limits, and we measured them.
 
 95
-00:07:58,039 --> 00:08:02,553
-a preregistered rule requiring two calibrated tests to agree.
+00:08:48,270 --> 00:08:58,282
+Twelve control regions of the same size scatter around a mean of 1.08 with a standard deviation of 0.10, so a three-sigma claim would need a
 
 96
-00:08:02,553 --> 00:08:05,427
-The limits are measured, not decorative.
+00:08:58,282 --> 00:08:59,712
+change of about 28%.
 
 97
-00:08:05,427 --> 00:08:15,415
-Twelve same-size placebo regions scatter around a mean of 1.10 with a standard deviation of 0.15 — larger than the bootstrap alone predicts
+00:08:59,712 --> 00:09:02,930
+A smaller deficit could hide in that scatter.
 
 98
-00:08:15,415 --> 00:08:21,092
-— so a three-sigma claim needs a deficit of about 30% however much data we add.
+00:09:02,930 --> 00:09:12,655
+The alert stream turns on about 1.35 magnitudes brighter than the image depth, and the cuts lose about 39% of known glint-train members.
 
 99
-00:08:21,092 --> 00:08:30,721
-The alert stream itself turns on about 1.35 magnitudes brighter than the image depth, and the cuts lose about 39% of known glint-train
+00:09:12,655 --> 00:09:19,377
+The i band, on its own, gives R of 0.77; that is not significant, and we do not understand it.
 
 100
-00:08:30,721 --> 00:08:39,990
-members, so this is a statement about flashes above the alert stream's depth in one-off alerts, not about everything the sky did.
+00:09:19,377 --> 00:09:28,102
+We also asked what today's glints would leave on a nineteen-fifties plate: 0.94 per plate, against 170 catalogued flashes.
 
 101
-00:08:39,990 --> 00:08:49,691
-The i band carries an unexplained tuning-night deficit, R of 0.56, concentrated on a few nights; we report it and do not understand it.
+00:09:28,102 --> 00:09:34,967
+A null result does not mean there are no orbiting reflectors, or that any plate flash is unreal.
 
 102
-00:08:49,691 --> 00:08:57,020
-And a null result would not mean there are no orbiting reflectors, nor that any plate flash is unreal.
+00:09:34,967 --> 00:09:38,520
+So: same telescope, same shadow, and the same answer twice.
 
 103
-00:08:57,020 --> 00:09:02,553
-The POSS-I glint simulation and shape comparison are still planned, not done.
+00:09:38,520 --> 00:09:46,651
+On the nineteen-fifties plates, the claimed deficit disappears when each plate is expected to contribute according to its own contents.
 
 104
-00:09:02,553 --> 00:09:06,233
-So: same telescope, same shadow, two honest answers.
+00:09:46,651 --> 00:09:54,541
+On the modern camera, the controls show that the test works where the answer is known, and the unexplained flashes show no deficit.
 
 105
-00:09:06,233 --> 00:09:15,645
-On the nineteen-fifties plates the claimed deficit dissolves when each plate is expected to contribute according to its own contents.
+00:09:54,541 --> 00:09:57,734
+In both cases, what you expect decides what you find.
 
 106
-00:09:15,645 --> 00:09:25,128
-On the modern camera the controls prove the test works where the answer is known — and the main-sample number itself is still pending.
-
-107
-00:09:25,128 --> 00:09:34,470
-When it lands, every number in this video updates from one file, values dot json, checked against the paper before a single frame is
-
-108
-00:09:34,470 --> 00:09:35,319
-re-rendered.
+00:09:57,734 --> 00:10:01,167
+The code, the preregistration and the results are public.

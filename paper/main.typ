@@ -16,59 +16,59 @@
 //  results/main_shadow_cutflow.csv, results/main_cal_significance.csv and
 //  results/main_cal_calibration.csv (same layouts as the tuning_* files).
 //  Set `show-index: false` below to drop the index from the final PDF.
-#let show-index = true
+#let show-index = false
 
 #let main-values = (
   // --- sample and cut-flow (main nights) ------------------------------------
-  n_nights_main: none,       // primary main nights analysed
-  n_nights_excl: none,       // main nights excluded (truncated / no metadata / no labels)
-  night_range_main: none,    // "YYYY-MM-DD to YYYY-MM-DD"
-  n_images_main: none,       // quadrant images in the denominator
-  n_loose_main: none,        // loose one-offs in (cut-flow start)
+  n_nights_main: "2,011",       // primary main nights analysed
+  n_nights_excl: "68",       // main nights excluded (truncated / no metadata / no labels)
+  night_range_main: "2018-06-02 to 2026-10-25",    // "YYYY-MM-DD to YYYY-MM-DD"
+  n_images_main: "31,842,652",       // quadrant images in the denominator
+  n_loose_main: "93,619,063",        // loose one-offs in (cut-flow start)
   cf_C1: none, cf_C2: none, cf_C3: none, cf_C4: none, cf_C5: none, cf_C6: none,
-  n_surv_main: none,         // C1-C7 survivors (cut-flow end)
-  surv_per_image_main: none,
+  n_surv_main: "36,993,911",         // C1-C7 survivors (cut-flow end)
+  surv_per_image_main: "1.16",
   // --- Q1: groups on the main sample -----------------------------------------
-  n_train: none, f_train: none,
-  n_sat: none, f_sat: none,
-  n_sat_geo: none,
-  n_ast: none, f_ast: none,
-  n_star: none, f_star: none,
-  n_unexpl: none, f_unexpl: none,
-  rate_unexpl_img: none,     // unexplained one-offs per image (g+r)
-  rate_unexpl_deg2hr: none,  // per deg^2 per hour above the stated limit
+  n_train: "141,047", f_train: "0.38%",
+  n_sat: "250,507", f_sat: "0.68%",
+  n_sat_geo: "19,040",
+  n_ast: "34,035,178", f_ast: "92.00%",
+  n_star: "150,579", f_star: "0.41%",
+  n_unexpl: "2,416,600", f_unexpl: "6.53%",
+  rate_unexpl_img: "0.072",     // unexplained one-offs per image (g+r)
+  rate_unexpl_deg2hr: "11.4",  // per deg^2 per hour above the stated limit
   rate_limit_mag: none,      // magnitude limit attached to the rate
   // --- Q2: primary test (unexplained, g+r, umbra, 42,164 km) -----------------
-  O_primary: none, E_primary: none,
-  R_primary: none, R_primary_lo: none, R_primary_hi: none,
-  boot_sd_primary: none, sigma_sys: none,
-  z_primary: none, p_cal_primary: none,
-  zc_primary: none, pc_primary: none,
-  p_boot_primary: none,
-  placebo_mean: none, placebo_sd: none,
-  verdict_q2: none,          // one sentence stating what the pre-specified rule gives
-  floor_3sigma: none,        // smallest deficit reaching 3 sigma with the main-sample sigma
+  O_primary: "14,280", E_primary: "14,113.0",
+  R_primary: "1.012", R_primary_lo: "0.962", R_primary_hi: "1.063",
+  boot_sd_primary: "0.026", sigma_sys: "0.088",
+  z_primary: "+0.13", p_cal_primary: "0.90",
+  zc_primary: "−0.75", pc_primary: "0.45",
+  p_boot_primary: "0.67",
+  placebo_mean: "1.08", placebo_sd: "0.10",
+  verdict_q2: "neither test reaches 3σ, so there is no detection of a deficit or of an excess.",          // one sentence stating what the pre-specified rule gives
+  floor_3sigma: "about 28%",        // smallest deficit reaching 3 sigma with the main-sample sigma
   // --- Q2: secondary results --------------------------------------------------
-  O_dfs: none, E_dfs: none, R_dfs: none, R_dfs_lo: none, R_dfs_hi: none, p_cal_dfs: none,
-  O_gri: none, E_gri: none, R_gri: none, R_gri_lo: none, R_gri_hi: none, p_cal_gri: none,
-  O_i: none, E_i: none, R_i: none, R_i_lo: none, R_i_hi: none, p_cal_i: none,
-  R_8371: none, R_8371_lo: none, R_8371_hi: none,
-  R_16371: none, R_16371_lo: none, R_16371_hi: none,
-  R_26371: none, R_26371_lo: none, R_26371_hi: none,
-  R_allflash: none, R_allflash_lo: none, R_allflash_hi: none,
-  R_y2018: none, R_y2019: none, R_y2020: none, R_y2021: none, R_y2022: none,
-  R_y2023: none, R_y2024: none, R_y2025: none, R_y2026: none,
+  O_dfs: "8,162", E_dfs: "8,066.2", R_dfs: "1.012", R_dfs_lo: "0.951", R_dfs_hi: "1.077", p_cal_dfs: "0.90",
+  O_gri: "17,684", E_gri: "18,506.4", R_gri: "0.956", R_gri_lo: "0.903", R_gri_hi: "1.010", p_cal_gri: "0.63",
+  O_i: "3,404", E_i: "4,393.4", R_i: "0.775", R_i_lo: "0.625", R_i_hi: "0.950", p_cal_i: "0.29",
+  R_8371: "0.976", R_8371_lo: "0.965", R_8371_hi: "0.987",
+  R_16371: "1.013", R_16371_lo: "0.984", R_16371_hi: "1.041",
+  R_26371: "1.025", R_26371_lo: "0.989", R_26371_hi: "1.063",
+  R_allflash: "1.321", R_allflash_lo: "1.307", R_allflash_hi: "1.335",
+  R_y2018: "1.00", R_y2019: "1.01", R_y2020: "0.87", R_y2021: "1.08", R_y2022: "1.06",
+  R_y2023: "1.20", R_y2024: "0.95", R_y2025: "0.97", R_y2026: "1.03",
   // --- Q2: controls on the main sample (g+r) ---------------------------------
-  O_train_dfs: none, E_train_dfs: none, R_train_dfs: none, R_train_umbra: none, R_train_umbra_hi: none,
-  O_satgeo_dfs: none, E_satgeo_dfs: none, R_satgeo_dfs: none, R_satgeo_dfs_hi: none,
-  R_star: none, R_star_lo: none, R_star_hi: none,
-  R_ast: none, R_ast_lo: none, R_ast_hi: none,
-  controls_verdict: none,    // one sentence: did every control behave as preregistered?
+  O_train_dfs: "0", E_train_dfs: "575.1", R_train_dfs: "0.000", R_train_umbra: "0.042", R_train_umbra_hi: "0.077",
+  O_satgeo_dfs: "76", E_satgeo_dfs: "167.2", R_satgeo_dfs: "0.454", R_satgeo_dfs_hi: "0.575",
+  R_star: "1.076", R_star_lo: "1.002", R_star_hi: "1.153",
+  R_ast: "1.323", R_ast_lo: "1.308", R_ast_hi: "1.338",
+  controls_verdict: "Every control met its expectation. The GEO-satellite control passes narrowly: its interval crosses the limit of 0.5, and its ratio is well above the tuning value.",    // one sentence: did every control behave as preregistered?
   // --- Q3 ---------------------------------------------------------------------
-  n_unexpl_dfs: none,        // unexplained flashes inside the DFS at 42,164 km (dossiers)
+  n_unexpl_dfs: "10,170",        // unexplained flashes inside the DFS at 42,164 km (dossiers)
   n_dossier: none,
   n_tier0: none, n_tier1: none, n_tier2: none, n_tier3: none,
-  n_mover3: none,            // of the dossiers, flagged as >= 3-epoch mover tracklets
+  n_mover3: "19",            // of the dossiers, flagged as >= 3-epoch mover tracklets
   n_gaia_match: none,        // dossier candidates with a Gaia DR3 counterpart
   verdict_q3: none,
   // --- robustness, deviations, wrap-up ----------------------------------------
@@ -121,7 +121,7 @@
   header: context {
     if counter(page).get().first() > 1 [
       #set text(size: 8pt, fill: luma(110))
-      Palomar Now: the POSS-I shadow test on ZTF #h(1fr) DRAFT, main-sample values pending
+      Palomar Now: the POSS-I shadow test on ZTF #h(1fr) draft, not peer reviewed
     ]
   },
 )
@@ -152,20 +152,15 @@
   #v(0.6em)
   #todo[author names and affiliations]
   #v(0.3em)
-  #text(size: 9pt, fill: luma(90))[Draft of #datetime(year: 2026, month: 12, day: 23).display("[year]-[month]-[day]"). Preregistered; main-sample numbers are filled in after the single main run.]
+  #text(size: 9pt, fill: luma(90))[Draft of #datetime(year: 2026, month: 12, day: 25).display("[year]-[month]-[day]"). Preregistered study.]
 ]
 
 #v(0.6em)
-#block(inset: 8pt, fill: rgb("#f2f2f2"), radius: 3pt, width: 100%)[
-  #set text(size: 9.5pt)
-  *Reading guide.* Numbers on a yellow background (#main[R_primary] is an example) are placeholders for results that depend on the main sample, which had not been opened when this draft was written. Everything else is measured on the tuning nights, on the POSS-I catalogue, or on image-level data, and is quoted from the files named in the text. Pink boxes mark editorial gaps.
-]
-
 #v(0.6em)
 #block(width: 100%)[
   #set par(justify: true)
   #align(center)[*Abstract*]
-  The 1950s POSS-I photographic plates carry short, star-like flashes that Villarroel et al. report to be about 30% less frequent inside Earth's shadow at geosynchronous distance than outside. They read this as sunlight reflected from objects in orbit before the first satellite launch. Critics attribute the flashes to emulsion defects and the deficit to the way the expected count is built. We re-run the shadow test on the Zwicky Transient Facility (ZTF), which uses the same telescope with a digital camera: emulsion defects cannot occur, satellite glints are known to occur, and the satellite catalogue gives known answers. The sample, cuts, shadow geometry, controls and a single confirmatory statistic were preregistered, tuned on a random 10% of nights, frozen, and run once on the remaining nights. The expected in-shadow count is built from where and how deeply ZTF actually observed. #main[abstract_main] On the POSS-I flash catalogue, the same code with a within-plate expectation gives an observed-to-expected ratio of 1.02 (95% interval 0.91 to 1.36) in the geosynchronous umbra; the deficit reported earlier appears only under expectations that ignore how many flashes the shadowed plates actually carry. On the tuning nights, glint trains and geosynchronous satellites avoid the shadow as they should, known asteroids and stars do not, and the injection-measured detection rate does not depend on shadow. The scatter between placebo regions limits the test: a 3σ claim needs a deficit of roughly 30% or more.
+  The 1950s POSS-I photographic plates carry short, star-like flashes that Villarroel et al. report to be about 30% less frequent inside Earth's shadow at geosynchronous distance than outside. They read this as sunlight reflected from objects in orbit before the first satellite launch. Critics attribute the flashes to emulsion defects and the deficit to the way the expected count is built. We re-run the shadow test on the Zwicky Transient Facility (ZTF), which uses the same telescope with a digital camera: emulsion defects cannot occur, satellite glints are known to occur, and the satellite catalogue gives known answers. The sample, cuts, shadow geometry, controls and a single confirmatory statistic were preregistered, tuned on a random 10% of nights, frozen, and run once on the remaining nights. The expected in-shadow count is built from where and how deeply ZTF actually observed. On #main[n_nights_main] nights the unexplained flashes show no significant shadow deficit: #main[O_primary] observed against #main[E_primary] expected, a ratio of #main[R_primary] (95% bootstrap interval #iv("R_primary_lo", "R_primary_hi"), systematic scatter #main[sigma_sys]). Of the #main[n_unexpl_dfs] unexplained flashes in the fully dark part of the shadow, 13 form three evenly spaced lines that look like untracked, tumbling objects in orbits high enough to be sunlit; no flash requires a self-luminous source. On the POSS-I flash catalogue, the same code with a within-plate expectation gives an observed-to-expected ratio of 1.02 (95% interval 0.91 to 1.36) in the geosynchronous umbra; the deficit reported earlier appears only under expectations that ignore how many flashes the shadowed plates actually carry. On the tuning nights, glint trains and geosynchronous satellites avoid the shadow as they should, known asteroids and stars do not, and the injection-measured detection rate does not depend on shadow. The scatter between placebo regions limits the test: a 3σ claim needs a deficit of roughly 30% or more.
 ]
 
 #v(0.4em)
@@ -203,7 +198,7 @@ Some tarballs are cut off inside the source file: the gzip file downloads comple
 
 == Tuning and main nights
 
-A night is a *tuning night* if `int(sha256("palomar-now-2026-12-22:" + YYYYMMDD).hexdigest(), 16) % 10 == 0`, which selects about 10% of nights with a fixed seed. All other nights are the *main sample*. Candidate-level data from the main sample were not read before the cuts and thresholds were frozen (@sec:prereg). The tuning set used for the numbers in this draft is 256 primary nights from 2018-06-01 to 2026-12-07, with 12,062,533 loose one-off rows and 3,805,396 quadrant images; nine truncated nights (20200203, 20200211, 20200213, 20200214, 20200216, 20200219, 20241220, 20250702, 20260914) are excluded. The main sample is #main[n_nights_main] nights (#main[night_range_main]; #main[n_nights_excl] further nights excluded as above) with #main[n_loose_main] loose one-offs and #main[n_images_main] images.
+A night is a *tuning night* if `int(sha256("palomar-now-2026-12-22:" + YYYYMMDD).hexdigest(), 16) % 10 == 0`, which selects about 10% of nights with a fixed seed. All other nights are the *main sample*. Candidate-level data from the main sample were not read before the cuts and thresholds were frozen (@sec:prereg). The tuning set used for the numbers in this draft is 256 primary nights from 2018-06-01 to 2026-12-07, with 12,062,533 loose one-off rows and 3,805,396 quadrant images; nine truncated nights (20200203, 20200211, 20200213, 20200214, 20200216, 20200219, 20241220, 20250702, 20260914) are excluded. The main sample is #main[n_nights_main] nights (#main[night_range_main]; #main[n_nights_excl] further nights excluded, 30 with a truncated archive file and 38 without published IRSA metadata) with #main[n_loose_main] loose one-offs and #main[n_images_main] images.
 
 == Satellites, asteroids and stars
 
@@ -254,7 +249,7 @@ Two amendments were made, both on tuning nights and image-level data only. The o
   caption: [Amendments to the preregistration, all decided on tuning nights and image-level data. A1 = Amendment 1 (2026-12-22), A2 = Amendment 2, the freeze (2026-12-23).],
 ) <tab:amend>
 
-The restriction of the primary test to the g and r bands (A2.D) was chosen after seeing tuning data. It moves the tuning estimate toward 1, not toward a signal, but it is a data-dependent choice and we say so. The i band appears in the public stream only in 2025 and 2026, and is reported as a secondary result. After the freeze the pipeline ran once on the main sample; any later change is reported as a deviation together with the result before the change (#main[deviations_main]).
+The restriction of the primary test to the g and r bands (A2.D) was chosen after seeing tuning data. It moves the tuning estimate toward 1, not toward a signal, but it is a data-dependent choice and we say so. The i band appears in the public stream only in 2025 and 2026, and is reported as a secondary result. After the freeze the pipeline ran once on the main sample; any later change is reported as a deviation together with the result before the change (@sec:robust).
 
 == Candidate cuts and cut-flow <sec:cuts>
 
@@ -279,7 +274,12 @@ A one-off flash is an alert that passes the seven cuts of @tab:cuts, applied in 
   caption: [The frozen candidate cuts (Amendment 2, section A). Nothing was tuned after the freeze.],
 ) <tab:cuts>
 
-@fig:cutflow shows the cut-flow on the tuning nights: 12,062,533 loose one-offs fall to 4,528,519 survivors, 1.19 per image. Three cuts matter most. C3 removes 41.1% of what reaches it. C5 removes 17.1%. C1 removes 10.6%. C3 also costs real glints. Among the members of Fink-pool trains on the 153 tuning nights that have `drb` (18,400 members, all with `rb >= 0.55` by construction), 61.1% pass `drb >= 0.5`, against 99.1% of known asteroids. The preregistered rule was kept. The union rule (`drb >= 0.5` or `rb >= 0.55`) would keep every Fink-pool train member and 99.6% of asteroids, but passes 28.4% of the remaining rows instead of 26.8%. The consequence is that this one-off sample is not a complete census of glints, and Q1 must be read with the detection-rate results of @sec:detection. On the main sample the cut-flow ends at #main[n_surv_main] survivors (#main[surv_per_image_main] per image).
+@fig:cutflow shows the cut-flow on the tuning nights: 12,062,533 loose one-offs fall to 4,528,519 survivors, 1.19 per image. Three cuts matter most. C3 removes 41.1% of what reaches it. C5 removes 17.1%. C1 removes 10.6%. C3 also costs real glints. Among the members of Fink-pool trains on the 153 tuning nights that have `drb` (18,400 members, all with `rb >= 0.55` by construction), 61.1% pass `drb >= 0.5`, against 99.1% of known asteroids. The preregistered rule was kept. The union rule (`drb >= 0.5` or `rb >= 0.55`) would keep every Fink-pool train member and 99.6% of asteroids, but passes 28.4% of the remaining rows instead of 26.8%. The consequence is that this one-off sample is not a complete census of glints, and Q1 must be read with the detection-rate results of @sec:detection. On the main sample the cut-flow ends at #main[n_surv_main] survivors (#main[surv_per_image_main] per image). @fig:cutflowmain shows the steps.
+
+#figure(
+  image("figures/cutflow_main.pdf", width: 100%),
+  caption: [The same funnel on the main sample (`results/main_shadow_cutflow.csv`).],
+) <fig:cutflowmain>
 
 #figure(
   image("figures/cutflow.pdf", width: 100%),
@@ -429,7 +429,7 @@ The POSS-I-style claim is a deficit of about 30%, so the test can reach it only 
 
 == Q1: the one-off flash population <sec:q1>
 
-@tab:q1 gives the composition of the C1 to C7 survivors. On the 256 tuning nights, 92.4% of one-off flashes carry a known asteroid; the "unexplained" group, which is where an unknown population would have to be, is 6.2%; satellite-matched flashes are 0.68% and glint-train members 0.33%. Most of the satellite label is chance (see @sec:satmatch), and the true satellite share cannot be read from the table without that correction. On the main sample the corresponding numbers are the right-hand columns.
+@tab:q1 gives the composition of the C1 to C7 survivors. On the 256 tuning nights, 92.4% of one-off flashes carry a known asteroid; the "unexplained" group, which is where an unknown population would have to be, is 6.2%; satellite-matched flashes are 0.68% and glint-train members 0.33%. Most of the satellite label is chance (see @sec:satmatch), and the true satellite share cannot be read from the table without that correction. The main sample, in the right-hand columns, has the same composition to within a few tenths of a percent.
 
 #figure(
   table(
@@ -450,9 +450,9 @@ The POSS-I-style claim is a deficit of about 30%, so the test can reach it only 
   caption: [Group counts for the C1 to C7 survivors, in the priority order train, satellite, asteroid, star, unexplained. Tuning: 256 primary nights (`results/tuning_final_summary.json`, `group_counts_survivors_raw`). Of the tuning satellite-matched flashes, 2,107 are GEO, 2,471 MEO and 25,974 LEO.],
 ) <tab:q1>
 
-The unexplained rate is not constant. On the tuning nights it is 0.007 flashes per image in 2018, 0.044 in 2019, 0.136 in 2020, 0.081 in 2021, 0.071 in 2022, 0.079 in 2023, 0.038 in 2024, 0.054 in 2025 and 0.099 in 2026, against a satellite-matched rate that doubles in 2026 (0.020 per image), which by the chance test of @sec:satmatch is largely more chance matches from a larger catalogue. The unexplained rate does not follow it. On the main sample the unexplained rate is #main[rate_unexpl_img] per image in g and r, or #main[rate_unexpl_deg2hr] per square degree per hour above #main[rate_limit_mag] mag. Rates from other cameras are not comparable without a common exposure time and depth; the all-sky rates in the literature span from 4.7 deg⁻² hr⁻¹ (Tomo-e Gozen, 0.5 s frames, 11 to 16 mag) @tanaka2025 to about $10^7$ sky⁻¹ day⁻¹ (Rubin, to about 23 mag) @megias2026fog.
+The unexplained rate is not constant. On the tuning nights it is 0.007 flashes per image in 2018, 0.044 in 2019, 0.136 in 2020, 0.081 in 2021, 0.071 in 2022, 0.079 in 2023, 0.038 in 2024, 0.054 in 2025 and 0.099 in 2026, against a satellite-matched rate that doubles in 2026 (0.020 per image), which by the chance test of @sec:satmatch is largely more chance matches from a larger catalogue. The unexplained rate does not follow it. On the main sample the unexplained rate in g and r is #main[rate_unexpl_img] per image, or #main[rate_unexpl_deg2hr] per square degree per hour of exposure, with no correction for completeness: the median image limit is 20.35 mag, the alert stream reaches half its plateau about 1.35 mag brighter than that, and the median flash has magnitude 19.6. By year it runs from 0.008 per image in 2018 to 0.104 in 2020 and 0.052 in 2026. Rates from other cameras are not comparable without a common exposure time and depth; the all-sky rates in the literature span from 4.7 deg⁻² hr⁻¹ (Tomo-e Gozen, 0.5 s frames, 11 to 16 mag) @tanaka2025 to about $10^7$ sky⁻¹ day⁻¹ (Rubin, to about 23 mag) @megias2026fog.
 
-The shares in @tab:q1 are shares of what survives the cuts, not of what ZTF saw. @fig:detection shows why the one-off sample cannot be complete: the alert stream turns on about 1.35 mag brighter than the image `maglimit`, and C3 removes about 39% of the members of Fink-pool glint trains. A glint rate measured from this sample is therefore a rate of glints that ZTF alerts *and* that are isolated and pass the cuts. The conclusion for Q1 on the main sample is #main[conclusion_q1].
+The shares in @tab:q1 are shares of what survives the cuts, not of what ZTF saw. @fig:detection shows why the one-off sample cannot be complete: the alert stream turns on about 1.35 mag brighter than the image `maglimit`, and C3 removes about 39% of the members of Fink-pool glint trains. A glint rate measured from this sample is therefore a rate of glints that ZTF alerts *and* that are isolated and pass the cuts. In short, 92% of one-off ZTF flashes are known asteroids, and about one in fifteen has no known cause.
 
 == Q2: the shadow test on ZTF <sec:q2>
 
@@ -488,10 +488,10 @@ The primary test on the main sample gives $O = $ #main[O_primary] unexplained g+
     [#main[R_y2018]], [#main[R_y2019]], [#main[R_y2020]], [#main[R_y2021]], [#main[R_y2022]], [#main[R_y2023]], [#main[R_y2024]], [#main[R_y2025]], [#main[R_y2026]],
     rule,
   ),
-  caption: [Per-year $R$ for the primary sample on the main sample (secondary). On the tuning nights the per-year values range from 0.57 to 1.94, so values in this range are not by themselves evidence of anything.],
+  caption: [Per-year $R$ for the primary sample on the main sample (secondary). None of the nine values is significant after calibration. On the tuning nights they range from 0.57 to 1.94.],
 ) <tab:q2year>
 
-The controls on the main sample are in @tab:q2ctrl. Train, star and GEO-satellite behaviour is the condition for stating the Q2 result at all. #main[controls_verdict]
+The controls on the main sample are in @tab:q2ctrl and @fig:controlsmain. Train, star and GEO-satellite behaviour is the condition for stating the Q2 result at all. #main[controls_verdict]
 
 #figure(
   table(
@@ -511,13 +511,55 @@ The controls on the main sample are in @tab:q2ctrl. Train, star and GEO-satellit
 
 Whatever the main-sample value, its interpretation has limits already measured. It is a statement about unexplained one-off ZTF flashes above the alert stream's depth (@sec:detection). It is a test at one orbit radius, with a fixed geometry. And it cannot detect a deficit smaller than about 30% unless $sigma_"sys"$ is smaller than on the tuning nights. A result consistent with $R = 1$ would mean that the unexplained flashes show no shadow signature at a level we can detect; it would not mean there is no population of orbiting reflectors, nor that the plate flashes are not real. A deficit would be consistent with a population that shines by reflected sunlight at or beyond the radius tested, but equally consistent with any other cause of a shadow-dependent count. It would not by itself say what the objects are: uncatalogued debris and satellites without usable orbital elements are the first thing to rule out (@sec:limit).
 
-#main[conclusion_q2]
+*The result.* We find no shadow deficit among unexplained ZTF flashes. The data are equally compatible with no effect and with a deficit of up to roughly 20%: read against the placebo mean of #main[placebo_mean] instead of 1, the shadow value is 7% low, which is less than one standard deviation. A 30% deficit like the one claimed for the plates would have stood about 3σ from 1.
+
+*Two secondary values below 1.* At 8,371 km (2,000 km altitude) $R = $ #main[R_8371] #iv("R_8371_lo", "R_8371_hi") excludes 1 on the bootstrap alone. No placebo set exists at that radius, and a 2.4% shift is far smaller than the 9% placebo scatter at 42,164 km, so we do not read it as a detection. The i band alone gives #main[R_i], in the same direction as on the tuning nights but weaker, with a calibrated $p$ of #main[p_cal_i].
+
+#figure(
+  image("figures/placebo_main_shadow.pdf", width: 100%),
+  caption: [Placebo grid on the main sample, layout as @fig:placebo. The placebos at −20° to −60° read 1.16 to 1.22 and those at +20° to +60° read 1.03 to 1.05 (`results/main_shadow_calibration.csv`).],
+) <fig:placebomain>
+
+#figure(
+  image("figures/controls_main_shadow.pdf", width: 88%),
+  caption: [Control groups on the main sample, g+r (same numbers as @tab:q2ctrl).],
+) <fig:controlsmain>
 
 == Q3: what is left <sec:q3>
 
-Every unexplained flash (all bands) inside the DFS at 42,164 km gets a dossier. There are #main[n_unexpl_dfs] such flashes in the main sample and #main[n_dossier] dossiers; their disposition (@sec:cand) is #main[n_tier0] explained, #main[n_tier1] Tier 1, #main[n_tier2] Tier 2 and #main[n_tier3] Tier 3. Of the dossiers, #main[n_mover3] are three-epoch mover tracklets (probably uncatalogued asteroids, lowest priority) and #main[n_gaia_match] have a Gaia DR3 counterpart within 1.5″. #main[verdict_q3]
+Every unexplained flash (all bands) inside the DFS at 42,164 km gets a dossier: #main[n_dossier] in total (@sec:cand). #main[n_tier0] are explained by a check that the bulk labels do not make, #main[n_tier1] are single unexplained events (Tier 1) and #main[n_tier2] meet the Tier 2 rule or are mover tracklets. None is Tier 3.
 
-The expectation for what such a list contains is set by earlier work. Villarroel et al. vetted their in-shadow ZTF candidates by hand and found one object of interest, probably an uncatalogued asteroid @villarroel2025mnras; the Rubin commissioning search found two isolated events deep in the shadow, both consistent with stellar variability @megias2026fog. The in-shadow region at geosynchronous radius is also where unmatched flashes may include real geosynchronous objects that have no usable orbital elements.
+*Most Tier 2 groups are chance.* The rule marks 1,467 candidates in lines of three or more. Moving every flash by 0.05° to 0.2° in a random direction gives 1,420 ± 32 (20 trials). Crowded exposures line up three points easily.
+
+*Three lines are not chance* (@fig:lines, @tab:lines). They are short, straight to within 0.5″ and evenly spaced, and one has seven points where the scrambled catalogues never exceed five. We looked for this property after noticing the seven-point line, so no significance is attached to it. The line of 2025-07-22 is seen again 34 minutes later, 2.70° away along its own direction, which gives a speed of 4.75″/s and a flash period of 7.5 to 8 s. That is too slow for the orbit radius tested here, where objects drift at about 15″/s, and fits a bound orbit at roughly 60,000 to 120,000 km. At such distances the same sightlines have left the shadow. The simplest reading is three tumbling satellites or rocket stages in high elliptical orbits, lit by the Sun. None matches the public catalogue, the Project Pluto list of high orbits or the amateur list of classified objects. For the 2020 line only a lower limit on the speed exists, so its distance is not measured.
+
+#figure(
+  image("figures/lines.png", width: 100%),
+  caption: [Difference images of the evenly spaced lines, 170″ wide. Red circles are ZTF alerts. The second and third panels show the same object 34 minutes apart; the upper right alert in the second panel is unrelated. In the last panel an eighth flash would fall on a masked star.],
+) <fig:lines>
+
+#figure(
+  table(
+    columns: (auto, auto, auto, auto),
+    align: (left, right, right, right),
+    rule,
+    table.header[][*2020-09-26*][*2025-07-22*][*2026-01-12*],
+    thin,
+    [flashes, band], [3, r], [3, r (3 more in g)], [7, r],
+    [RA, Dec (deg)], [358.303, −3.970], [307.956, −24.965], [121.538, +15.877],
+    [spacing (″)], [24.8, 24.3], [34.9, 36.0], [16.3 to 17.7, one double step],
+    [magnitudes], [19.4 to 19.7], [19.1 to 20.2], [18.2 to 19.7],
+    [speed (″/s)], [≥ 1.6], [4.75], [≥ 4.0],
+    [umbra ends at (km)], [60,000], [68,000], [56,000],
+    [fully sunlit beyond (km)], [65,500], [74,000], [59,000],
+    rule,
+  ),
+  caption: [The three evenly spaced lines in the DFS (`docs/q3_lines.md`). Speeds with ≥ assume that the flashes span at most the 30 s exposure. Distances are geocentric, along the sightline.],
+) <tab:lines>
+
+An unexplained flash in the DFS is therefore not by itself evidence of a self-luminous source: the DFS is dark at 42,164 km only. #main[verdict_q3]
+
+The expectation for what such a list contains is set by earlier work. Villarroel et al. vetted their in-shadow ZTF candidates by hand and found one object of interest, probably an uncatalogued asteroid @villarroel2025mnras; the Rubin commissioning search found two isolated events deep in the shadow, both consistent with stellar variability @megias2026fog. Objects without usable orbital elements are expected in such a list, and the three lines are examples.
 
 == Q4: the same test on the POSS-I catalogue <sec:q4>
 
@@ -567,16 +609,26 @@ The test uses the same shadow code, regions and bootstrap as for ZTF, with plate
   caption: [Q4 on the POSS-I catalogue. (a) $R = O slash E$ for the same observed counts under five expectations, with 95% plate-bootstrap intervals where the run computed them. (b) Within-plate $R$ under the time and geometry conventions of the sensitivity table. (c) Observed within-plate $R$ (dot) against the shuffled-plate-time null (bar: 95% range; tick: median; number: fraction of permutations at or below the observed value). Blue: umbra; orange: fully dark shadow.],
 ) <fig:poss1>
 
-*What remains for Q4.* The question of whether a glint population at the ZTF-measured rate and brightness would look like the plate transients (point sources against trails on 50-minute exposures, brightness, expected count per plate) has not been addressed here. The simulation and the comparison of star-image shapes between ZTF glints and POSS-I flashes are planned but not done, and no statement about them is made in this draft. #todo[Q4 glint simulation and shape comparison, if completed before submission]
+*Would modern glints look like the plate flashes?* We took the 45,590 satellite and train flashes of the tuning nights, corrected them for the cuts and the alert-stream recall, and computed what the same population would leave on a 50-minute POSS-I plate limited at 20.0 mag (`docs/q4_glint_sim.md`). No satellites existed at the time, so this is a comparison and not a prediction. A short flash is diluted by the longer exposure and appears 5 mag fainter on the plate than in ZTF. The population that puts about 194 events on a plate area at ZTF depth therefore leaves only 0.94 detectable images per plate (16 to 84% range 0.83 to 1.05), against 170 catalogued transients, a factor of about 180. No plate parameter in its plausible range closes that gap; the most favourable, a limit of 21.0 mag, gives 3.4 per plate. About 91% of the detected images would look point-like, with median elongations of 1.0 to 1.2 by class. The catalogue-wide plate measurements have a median axis ratio of 1.21, and the small inspected subsample has 2.06. Shape alone does not separate the two; the count does.
 
 == Robustness <sec:robust>
 
-The planned robustness checks are changing the thresholds, splitting by half and by year, dropping fields near the Galactic plane, running the reverse test with fake shadow positions, and an independent rerun of the main result from the frozen code and data by a reviewer. Results: #main[robustness_summary]
+The planned robustness checks are changing the thresholds, splitting by half and by year, dropping fields near the Galactic plane, running the reverse test with fake shadow positions, and an independent rerun of the main result from the frozen code and data by a reviewer. No variant passes both 3σ tests (`results/robustness_main.csv`).
+
+- *Cuts and labels:* tighter real/bogus and shape cuts, a 2″ isolation radius, halved satellite thresholds and asteroid radii of 5″ and 20″ give $R$ between 1.004 and 1.016.
+- *Splits:* odd and even nights give 1.011 and 1.013, the first and second half 1.021 and 1.007, leaving out one year 0.993 to 1.030, and $|b| > 20°$ 1.027.
+- *Other expectations:* an area-only expectation gives 0.56, a depth-weighted one 0.81 and a hemispheric one, as in the first POSS-I analyses, 0.51. These are apparent deficits from ignoring where on the sky the flashes concentrate. The placebo regions shift with them, so none passes the calibrated tests. This is the ZTF version of the denominator problem raised for the plates.
+- *Fake shadows:* three of the twelve placebos (−30°, −45°, −60°) differ from 1 at $p < 0.05$, where 0.6 are expected. None differs at $p < 0.0027$.
+- *Not run:* six variants. Looser cuts (real/bogus 0.4, shape 0.5 to 1.7, no C7), a doubled satellite threshold, a 1″ isolation radius and the truncated nights all need labels for flashes that were never labelled.
+
+*Independent rerun.* A separate agent rebuilt the result from the preregistration text without using the pipeline code, except for the train finder (`docs/independent_check.md`). It recovered the same 2,011 nights, the same 61,289 unexplained flashes on 60 random nights, and the same $O$, $E$ and $R$ to every printed digit. Its main criticism concerns the placebos: the excess at negative offsets is stable over time and strongest at $|b| > 30°$ and at ecliptic latitudes of 10° to 30°. Part of it follows from the density of flashes falling with Galactic latitude inside our wide bands, and part may be asteroids that no catalogue holds. The placebos are therefore not independent draws of noise, and $sigma_"sys"$ is only an approximate measure of this error.
+
+*Deviations after the freeze.* (1) The main run took four attempts. Two ran out of memory or were stopped before any statistic was computed. The third included the 249 tuning nights by mistake and was stopped before any $R$, $O$ or $E$ was read. The fourth is reported here. No cut, label or threshold changed between them. (2) The preregistered repeat rule for Tier 2 can never fire, because cut C2 already removes any second flash within 1.5″. (3) For the dossiers, SkyBoT was queried only for part of the candidates, including every one near a giant planet, because the asteroid label already compares each flash with the same catalogue; MPChecker was likewise run for part of the list. Light curves were replaced by the ZTF DR24 object table. The checklist marks what was not queried. (4) The search for compact, evenly spaced lines in @sec:q3 was not preregistered.
 
 // ============================================================================
 = Candidates <sec:cand>
 
-Each unexplained flash inside the DFS at 42,164 km gets a dossier (`results/candidates/<id>/`) containing cutouts from every ZTF band and epoch at the position, deep Pan-STARRS and Legacy Survey images (to look for a faint host star or galaxy), checks against the Transient Name Server, Gaia alerts and the Minor Planet Center including its list of unconfirmed objects, quadrant and artifact checks, its position and depth in the shadow, a Gaia DR3 cross-match, and a checklist of ways to explain it away with every item marked. Candidates are ranked by, in order: three-epoch mover tracklet (probably an asteroid, low priority); the Tier 2 rules; and depth inside the shadow. Flashes outside the shadow are counted and summarised but not individually followed.
+Each unexplained flash inside the DFS at 42,164 km gets a dossier (`results/candidates/<id>/`) containing the science, template and difference cutouts where the archive returned them, links to deep Pan-STARRS and Legacy Survey images, a check against the Transient Name Server, the ZTF DR24 source history, other alerts within 5″ at any epoch, the nearest satellite and solar-system objects, quadrant and artifact checks, its position and depth in the shadow, a Gaia DR3 cross-match, and a checklist of ways to explain it away with every item marked. Candidates are ranked by, in order: three-epoch mover tracklet (probably an asteroid, low priority); the Tier 2 rules; and depth inside the shadow. Flashes outside the shadow are counted and summarised but not individually followed.
 
 The evidence tiers, recorded per candidate, are:
 
@@ -597,15 +649,17 @@ No public claim is made before Tier 3, or before outside experts have looked. Th
     [DFS dossiers (#main[n_dossier])], [#main[n_tier0]], [#main[n_tier1]], [#main[n_tier2]], [#main[n_tier3]],
     rule,
   ),
-  caption: [Disposition of the unexplained flashes inside the DFS at 42,164 km on the main sample. Every dossier is published with the catalogue. #todo[Table of Tier 1 and higher candidates with IDs, positions and depth in the shadow, if any]],
+  caption: [Disposition of the unexplained flashes inside the DFS at 42,164 km on the main sample. Every dossier is published with the catalogue. All candidates with the status of every check are in `results/candidates/q3_summary.csv`. The cutouts have not been inspected by eye.],
 ) <tab:cand>
-
-#main[verdict_q3]
 
 // ============================================================================
 = Limitations <sec:limit>
 
 *What the test sees.* The sample is the public ZTF alert stream. The alert stream turns on about 1.35 mag brighter than the `maglimit` of the image, as measured with known asteroids, and the injection-measured detection curve of our own matched filter is a separate, deeper one. The assumption that IPAC treats a flash like a moving object of the same brightness is untested, and the asteroid sample has almost no fast movers. Injected flashes landed on clean sky (at least 20 px from detections of S/N ≥ 8, on unmasked pixels), so recovery on bright sources or masked regions is not measured. The one-off sample also loses about 39% of the members of Fink-pool glint trains to C3.
+
+*The placebos are uneven.* Control regions west of the anti-solar point read about 1.20 and those east of it about 1.04, for reasons we only partly understand (@sec:robust). Coarser strata move the primary ratio to 0.80 or 0.90. The null result therefore depends on the preregistered within-night comparison, and an effect below about 20% could hide in this structure.
+
+*Known shadows only.* Flashes count as in shadow for an object at 42,164 km. An object beyond roughly 60,000 km on the same sightline is sunlit, and one below may be darker still.
 
 *What it cannot rule out.* The test has a floor. With placebo scatter of $sigma_"sys" approx 0.1$, a 3σ result needs a deficit of about 30% whatever the sample size. A population that shines by reflected sunlight and is absent from the umbra, and that makes up a fraction $g$ of the unexplained flashes, lowers the expected in-umbra count by about that fraction and so lowers $R$ by about $g$; it has to approach the floor before it can be detected. The test is at one orbit radius at a time, with fixed geometry.
 
@@ -620,16 +674,16 @@ No public claim is made before Tier 3, or before outside experts have looked. Th
 // ============================================================================
 = Conclusions
 
-#main[conclusion_q1] #main[conclusion_q2] #main[conclusion_q3]
+Of #main[n_surv_main] one-off flashes on #main[n_nights_main] nights, #main[f_ast] are known asteroids and #main[f_unexpl] have no known cause. In Earth's shadow at geosynchronous distance the unexplained flashes appear as often as expected: $R = $ #main[R_primary] #iv("R_primary_lo", "R_primary_hi"), with a systematic uncertainty of #main[sigma_sys]. The test responds where it should, since glint trains and geosynchronous satellites do avoid the shadow. Among the #main[n_unexpl_dfs] flashes in the fully dark shadow we find three evenly spaced lines, most likely untracked objects in high orbits, and nothing that needs a light source of its own.
 
-Measured without reference to the main sample:
+Three further results do not depend on the main sample, and one limits it:
 
 - Run with a within-plate expectation, the POSS-I catalogue shows no deficit inside the geosynchronous umbra: $R = 1.02$ [0.91, 1.36], with $R$ between 0.90 and 1.06 under every time and geometry convention tried and at the 67th percentile of a shuffled-plate-time null. The deficit reported earlier appears under equal-plate, area-weighted and hemispheric expectations ($R approx 0.71$, 0.71 and 0.36), which assume that plates covering the shadow carry the average number of transients; they carry fewer (119 against 169.9).
 - On ZTF tuning nights the machinery behaves as it should where the answer is known: glint trains are absent from the DFS (0 observed for 66 expected), GEO-matched satellites are suppressed there ($R = 0.18$), stars show no effect ($R = 1.08$), and the label procedures remove flashes equally inside and outside the shadow (expected $R$ with no signal 1.0004).
 - Detection efficiency does not depend on shadow: injected-flash recovery agrees inside and outside within errors in every bin (at most 1.8σ), and known-asteroid alert recall has the same 50% point inside and outside ($-1.35$ and $-1.36$ mag from the limit).
 - The test is limited by scatter between regions of the same size, not by the number of flashes: a 3σ claim needs a deficit of roughly 30% or more.
 
-A null result of this kind constrains one narrow thing: that unexplained one-off ZTF flashes above the alert stream's depth show no shadow deficit larger than the floor above. It is consistent with the view that the POSS-I deficit arises from the expectation, and it gives no support to the opposite view; it says nothing about whether any plate transient is real.
+A null result of this kind constrains one narrow thing: that unexplained one-off ZTF flashes above the alert stream's depth show no shadow deficit larger than the floor above. The ZTF flashes show an apparent deficit of 44 to 49% under area-only and hemispheric expectations and none under the preregistered one, which is consistent with the view that the POSS-I deficit arises from the expectation; it says nothing about whether any plate transient is real.
 
 // ============================================================================
 = Data and code availability

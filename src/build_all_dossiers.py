@@ -10,7 +10,7 @@ import argparse
 import json
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from multiprocessing import Pool
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +18,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dossier as D  # noqa: E402
 
+NOTES = Path("results/candidates/tier_notes.json")  # hand-written tier reasons, by candid
 NOT_QUERIED = "not queried; the asteroid catalogue comparison is the item above"
 
 
@@ -37,7 +38,8 @@ class CacheOnlyClient(D.HttpClient):
         pass
 
 
-def build_night(night, candids, a, nb5, trains, revision):
+def build_night(job):
+    night, candids, a, nb5, trains, revision = job
     root, out_root = Path(a.root), Path(a.out_root)
     client = CacheOnlyClient(D.DiskCache(a.cache_dir))
     cands = [D.load_candidate(root, night, c, flashes_path=a.flashes) for c in candids]
@@ -45,13 +47,15 @@ def build_night(night, candids, a, nb5, trains, revision):
     labels = {} if movers is None else {int(r["candid"]): r for r in movers.to_dict("records")}
     nb15 = nb5[nb5["sep_arcsec"] <= D.NEIGHBOUR_RADIUS_MIN_AS]
     errors = []
+    notes = json.loads(NOTES.read_text()) if NOTES.exists() else {}
     for cand in cands:
         c, t0 = int(cand["candid"]), time.time()
         try:
             if c in labels:
                 cand["flash"].update({k: v for k, v in labels[c].items() if k.startswith("mover_")})
             out = out_root / str(c)
-            ev = D.build_evidence(root, cand, client, nb5, nb15, D.image_coverage(root, cand), trains, out)
+            ev = D.build_evidence(root, cand, client, nb5, nb15, D.image_coverage(root, cand), trains, out,
+                                  tier_override=notes.get(str(c)))
             ev["git_revision"] = revision
             D.write_dossier(ev, out, time.time() - t0)
         except Exception as exc:
@@ -105,16 +109,16 @@ def main():
         revision, t0, done, failed = D._git_revision(Path(a.root)), time.time(), 0, []
         # small jobs: a fault in one process loses little and progress stays visible
         jobs = [(n, g["candid"].iloc[i:i + 20].tolist()) for n, g in todo.groupby("night", sort=False) for i in range(0, len(g), 20)]
-        with ProcessPoolExecutor(a.workers, max_tasks_per_child=20) as pool:
-            fut = [pool.submit(build_night, n, c, a, nb[nb["target_candid"].isin(c)],
-                               {**trains, "labels": {k: trains["labels"][k] for k in c}}, revision) for n, c in jobs]
-            for i, f in enumerate(as_completed(fut), 1):
-                n, err = f.result()
+        work = [(n, c, a, nb[nb["target_candid"].isin(c)], {**trains, "labels": {k: trains["labels"][k] for k in c}}, revision)
+                for n, c in jobs]
+        # not ProcessPoolExecutor: with max_tasks_per_child it stalls once the workers are renewed
+        with Pool(a.workers, maxtasksperchild=20) as pool:
+            for i, (n, err) in enumerate(pool.imap_unordered(build_night, work), 1):
                 done += n
                 failed += err
                 for e in err:
                     print("FAILED", *e, flush=True)
-                if i % 10 == 0 or i == len(fut):
+                if i % 10 == 0 or i == len(work):
                     print(f"{time.strftime('%F %T')} {done}/{len(todo)} built, failed {len(failed)}, "
                           f"{(time.time() - t0) / done:.2f} s each", flush=True)
     summarise(a, rank)

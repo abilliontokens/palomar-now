@@ -130,6 +130,24 @@ check(V("placebo_mean") == f"{statistics.mean(pr):.2f}", "placebo_mean from cali
 check(V("placebo_sd") == f"{statistics.stdev(pr):.2f}", "placebo_sd from calibration csv")
 check(V("placebo_max_R") == f"{max(pr):.2f}", "placebo_max_R from calibration csv")
 
+# main sample
+P = json.load(open(ROOT / "results/main_shadow_summary.json"))["primary"]
+for key, exp in (("R_primary", f"{P['R']:.3f}"), ("R_primary_lo", f"{P['ci_lo']:.3f}"), ("R_primary_hi", f"{P['ci_hi']:.3f}"),
+                 ("O_primary", f"{P['O']:,.0f}"), ("E_primary", f"{P['E']:,.0f}"), ("sigma_sys", f"{P['sigma_sys']:.3f}"),
+                 ("floor_main", f"about {300 * (P['boot_sd'] ** 2 + P['sigma_sys'] ** 2) ** 0.5:.0f}%")):
+    check(V(key) == exp, f"{key} == main_shadow_summary")
+q1 = json.load(open(ROOT / "results/q1_main.json"))
+check(V("n_nights_main") == i(q1["nights"]) and V("n_surv_main") == i(q1["survivors"]), "main nights and survivors == q1_main")
+pm = [float(r["R"]) for r in csv.DictReader(open(ROOT / "results/main_shadow_calibration.csv")) if r["group"] == "unexplained_now"
+      and r["band"] == "gr" and r["kind"] == "umbra" and float(r["offset_deg"]) != 0]
+check(V("placebo_mean_main") == f"{statistics.mean(pm):.2f}" and V("placebo_sd_main") == f"{statistics.stdev(pm):.2f}", "main placebos")
+hm = {r["variant"]: r for r in csv.DictReader(open(ROOT / "results/robustness_main.csv"))}
+check(V("hemi_R_main") == f"{float(hm['hemispheric']['R']):.2f}", "hemi_R_main == robustness_main")
+ib = {(r["band"], r["region"]): r for r in csv.DictReader(open(ROOT / "results/main_secondary.csv"))}
+check(V("iband_R_main") == f"{float(ib[('i', 'umbra_42164')]['R']):.2f}", "iband_R_main == main_secondary")
+tc = list(csv.DictReader(open(ROOT / "results/candidates/train_chance.csv")))
+check(V("line_rule_n") == i(tc[0]["in_line_3plus"]), "line_rule_n == train_chance")
+
 # (5) geometry recompute
 from scene_geo import _cone_edge_deg
 edge = _cone_edge_deg(42164.0)

@@ -1,4 +1,4 @@
-"""Render the Palomar Now rough cut: matplotlib scenes -> ffmpeg, 1080p30.
+"""Render the Palomar Now explainer: matplotlib scenes -> ffmpeg, 1080p30.
 
 Usage (repo root):  .venv/Scripts/python.exe video/scenes/build.py [--workers N] [--check-only]
 Every number on screen comes from video/values.json (see lib.V). Subtitles are
@@ -36,7 +36,7 @@ REGISTRY = {
     "S08": ("scene_data", "s08_data"), "S09": ("scene_data", "s09_cutflow"),
     "S10": ("scene_data", "s10_families"),
     "S11": ("scene_results", "s11_controls"), "S12": ("scene_results", "s12_poss1"),
-    "S13": ("scene_results", "s13_placeholder"), "S14": ("scene_results", "s14_limitations"),
+    "S13": ("scene_results", "s13_main"), "S16": ("scene_results", "s16_lines"), "S14": ("scene_results", "s14_limitations"),
 }
 
 VALUES = json.loads((VIDEO / "values.json").read_text(encoding="utf-8"))["values"]
@@ -119,7 +119,8 @@ def _strip_png(text):
     from PIL import Image, ImageDraw, ImageFont
 
     font = None
-    for cand in (r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\DejaVuSans.ttf"):
+    for cand in (r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\DejaVuSans.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
         if os.path.exists(cand):
             font = ImageFont.truetype(cand, 34)
             break
@@ -188,10 +189,12 @@ def main():
     args = ap.parse_args()
 
     scenes = parse_script()
+    timing = VIDEO / "narration.json"  # written by narrate.py together with narration.wav
+    spoken = json.loads(timing.read_text()) if timing.exists() else {}
     for sc in scenes:
-        sc["dur"] = scene_duration(sc["text"])
+        sc["dur"] = spoken.get(sc["id"]) or scene_duration(sc["text"])
     total = sum(s["dur"] for s in scenes)
-    print(f"{len(scenes)} scenes, {total/60:.1f} min at {WORDS_PER_SEC} wps narration pace")
+    print(f"{len(scenes)} scenes, {total/60:.1f} min ({'narration timing' if spoken else f'{WORDS_PER_SEC} words/s'})")
     t0 = 0.0
     for sc in scenes:
         print(f"  {sc['id']}  {sc['dur']:5.1f}s  @{t0:6.1f}s  @{fmt_ts(t0)}")
@@ -219,7 +222,7 @@ def main():
             strips[text] = _strip_png(text)
         return strips[text]
 
-    out = VIDEO / "render" / "palomar_now_rough.mp4"
+    out = VIDEO / "render" / "palomar_now.mp4"
     out.parent.mkdir(exist_ok=True)
     ffmpeg = find_ffmpeg()
     narration = VIDEO / "narration.wav"

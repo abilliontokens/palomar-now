@@ -180,3 +180,25 @@ nice -n 15 ionice -c3 .venv/bin/python src/run_shadow_test.py \
 
 Server runs go through `src/jobs.sh run <name> 6G -- ...` (≤6 GB, one heavy
 job at a time); outputs land in the scratch tree per the session rules.
+
+## Main sample: all 10,170 candidates
+
+`src/dossier.py build` asks every service for each candidate in turn, which would take weeks here.
+The main sample is built in two steps:
+
+```
+src/jobs.sh run prefetch 3G -- .venv/bin/python src/prefetch_dossiers.py --services gaia,tns,objects,science,template,difference,legacy
+.venv/bin/python src/build_all_dossiers.py --workers 12          # offline, about 0.5 s per dossier
+```
+
+The second script writes `results/candidates/<candid>/` and `results/candidates/q3_summary.csv` (one
+row per candidate: tier and the status of every check). Hand-written tier reasons are read from
+`results/candidates/tier_notes.json`.
+
+- **Not queried is not excluded.** SkyBoT and MPChecker cover part of the list; elsewhere the item reads
+  `not_checked` and the comparison with today's MPC catalogue is the item above it.
+- **The three-in-a-line pattern is mostly chance**: 1,467 candidates, 1,420 +- 32 in scrambled
+  catalogues (`src/train_chance.py`, `results/candidates/train_chance.csv`). Tier 2 from this rule
+  alone means "in a crowded exposure" far more often than "part of a train".
+- **Three evenly spaced lines** are described in `docs/q3_lines.md`.
+

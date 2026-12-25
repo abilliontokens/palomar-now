@@ -14,7 +14,7 @@ def s01_title(fig, ph):
     title(ax, "Palomar Now", y=6.6, size=72)
     subtitle(ax, "Re-running the POSS-I shadow test on modern ZTF data", y=5.5, size=30)
     ax.text(0.6, 4.4, "Same telescope. Same shadow. New camera.", color=FG, fontsize=26, va="top")
-    ax.text(0.6, 3.6, "Rough cut — the ZTF main-sample result is still pending\n(see the slide that says so).", color=ORANGE, fontsize=22, va="top")
+    ax.text(0.6, 3.6, f"{V('n_nights_main')} nights, one preregistered test.", color=ORANGE, fontsize=22, va="top")
     footnote(ax, "Every number in this video comes from video/values.json, checked against the paper.")
 
 
@@ -42,7 +42,7 @@ def s02_flashes(fig, ph):
 def s15_close(fig, ph):
     ax = full_ax(fig)
     starfield(ax, 160)
-    title(ax, "Two honest answers")
+    title(ax, "The same answer twice")
     card(ax, 0.6, 2.2, 7.2, 4.7)
     ax.text(0.95, 6.4, "POSS-I plates (measured)", color=GREEN, fontsize=25, fontweight="bold", va="top")
     ax.text(0.95, 5.7, f"Within-plate R = {V('poss1_R_primary')}\ninterval {V('poss1_R_primary_lo')}–{V('poss1_R_primary_hi')}\n\nThe deficit dissolves when each\nplate is expected to contribute\naccording to its own contents.",

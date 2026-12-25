@@ -1,8 +1,8 @@
-# Palomar Now rough-cut build (Windows).
-#   .\video\build.ps1            render video/render/palomar_now_rough.mp4 (1080p30)
+# Palomar Now video build (Windows).
+#   .\video\build.ps1            render video/render/palomar_now.mp4 (1080p30)
 #   .\video\build.ps1 -CheckOnly parse script + write subtitles.srt only
 #   .\video\build.ps1 -Workers 4
-# Narration hook: drop video/narration.wav next to script.md and it is mixed in.
+# Narration: video/scenes/narrate.py writes narration.wav (local text-to-speech) and the scene lengths.
 param([switch]$CheckOnly, [int]$Workers = 8)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

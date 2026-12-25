@@ -51,15 +51,15 @@ for yi, s in zip(y, stages):
     txt = f"{n:,.0f}"
     if s != "start":
         txt += f"   (−{rem:,.0f}; {100 * rem / (n + rem):.1f}% of previous)"
-    ax.text(n / 1e6 + 0.15, yi, txt, va="center", fontsize=6.8)
+    ax.text(n / 1e6 + tot.loc["start", "n_out"] / 1e6 * 0.0125, yi, txt, va="center", fontsize=6.8)
 ax.set_yticks(y)
 ax.set_yticklabels([labels[s] for s in stages])
 ax.set_xlabel("flashes remaining (millions)")
-ax.set_xlim(0, 12.062533 * 1.0 + 7.0)
+ax.set_xlim(0, tot.loc["start", "n_out"] / 1e6 * 1.58)
 ax.legend(loc="lower right")
 nn = d.night.nunique()
 ax.set_title(
-    f"Cut-flow on {nn} primary tuning nights "
+    f"Cut-flow on {nn:,} {'main-sample' if 'main' in args.tag else 'primary tuning'} nights "
     f"({int(tot.loc['start', 'n_out']):,} → {int(tot.loc['C7', 'n_out']):,})"
 )
 save(fig, args.out)

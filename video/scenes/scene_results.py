@@ -1,4 +1,4 @@
-"""S11 controls, S12 POSS-I result, S13 ZTF placeholder, S14 limitations."""
+"""S11 controls, S12 POSS-I result, S13 ZTF main result, S16 flash lines, S14 limitations."""
 from lib import *  # noqa: F401,F403
 
 
@@ -73,32 +73,49 @@ def s12_poss1(fig, ph):
     ax.text(0.6, 0.7, f"Only {V('poss1_plates_touching')} touch the umbra; XE422 holds {V('poss1_xe422_share')}. Ratio at the {V('poss1_shuffled_pctile')} of the shuffled null.", color=DIM, fontsize=17)
 
 
-def s13_placeholder(fig, ph):
+def s13_main(fig, ph):
     ax = full_ax(fig)
-    title(ax, "ZTF main result")
-    if pending("R_primary"):
-        card(ax, 2.2, 2.6, 11.6, 3.6, face="#241a10", edge=ORANGE)
-        ax.text(8.0, 5.3, "NUMBERS PENDING", color=ORANGE, fontsize=64, ha="center", fontweight="bold")
-        ax.text(8.0, 4.15, "Main sample not yet opened for the confirmatory run.\nThis slide fills from video/values.json when it is.", color=FG, fontsize=22, ha="center", va="top", linespacing=1.5)
-        ax.text(8.0, 2.85, "Left blank on purpose — a missing number, not zero.", color=DIM, fontsize=17, ha="center")
-    else:
-        card(ax, 2.2, 2.6, 11.6, 3.6, face="#14251c", edge=GREEN)
-        ax.text(8.0, 5.2, f"R = {V('R_primary')}   [{V('R_primary_lo')}, {V('R_primary_hi')}]", color=FG, fontsize=44, ha="center", fontweight="bold")
-        ax.text(8.0, 4.1, f"O = {V('O_primary')} · E = {V('E_primary')} · σ_sys = {V('sigma_sys')}\n{V('verdict_q2')}", color=FG, fontsize=21, ha="center", va="top", linespacing=1.5)
-    # tuning inset, clearly not the result
-    card(ax, 0.6, 0.55, 14.8, 1.55, face="#111830", edge="#3a466e")
-    ax.text(0.95, 1.8, "For scale only — tuning-night method validation, NOT the result:", color=DIM, fontsize=18, va="top")
-    ax.text(0.95, 1.3, f"R = {V('tuning_primary_R')} [{V('tuning_primary_lo')}, {V('tuning_primary_hi')}] · {V('tuning_primary_OE')} in umbra · σ_sys ≈ {V('sigma_sys_umbra')}", color=FG, fontsize=20, va="top")
+    title(ax, "ZTF main result: no shadow deficit")
+    subtitle(ax, f"{V('n_nights_main')} main-sample nights, unexplained flashes, g+r, GEO umbra")
+    top = 3.6 / num("O_primary")
+    for i, (x, lab, key, colour) in enumerate(((1.4, "expected", "E_primary", BLUE), (4.4, "observed", "O_primary", GREEN))):
+        h = 3.6 * min(1.0, max(0.02, ph * 5 - i * 0.6)) * num(key) * top / 3.6
+        ax.add_patch(Rectangle((x, 2.0), 2.4, h, facecolor=colour, zorder=2))
+        ax.text(x + 1.2, 2.0 + h + 0.15, V(key), color=FG, fontsize=26, ha="center", fontweight="bold")
+        ax.text(x + 1.2, 1.8, lab, color=FG, fontsize=20, ha="center", va="top")
+    card(ax, 8.2, 2.0, 7.2, 4.4, face="#14251c", edge=GREEN)
+    ax.text(8.6, 6.0, f"R = {V('R_primary')}", color=FG, fontsize=46, va="top", fontweight="bold")
+    ax.text(8.6, 4.95, f"95% interval {V('R_primary_lo')} to {V('R_primary_hi')}\nsystematic uncertainty {V('sigma_sys')}", color=FG, fontsize=22, va="top", linespacing=1.5)
+    ax.text(8.6, 3.6, V("verdict_q2"), color=GREEN, fontsize=19, va="top")
+    if ph > 0.7:
+        ax.text(8.6, 2.95, f"Assuming an even sky instead: R = {V('hemi_R_main')}\n(an artefact of the expectation)", color=ORANGE, fontsize=19, va="top", linespacing=1.4)
+    ax.text(0.6, 0.6, f"Tuning nights, for comparison: R = {V('tuning_primary_R')} [{V('tuning_primary_lo')}, {V('tuning_primary_hi')}]", color=DIM, fontsize=17)
+
+
+def s16_lines(fig, ph):
+    ax = full_ax(fig)
+    title(ax, "What was left in the darkest shadow")
+    subtitle(ax, f"{V('n_unexpl_dfs')} unexplained flashes, {V('line_count')} evenly spaced lines")
+    im = plt.imread(VIDEO.parent / "results" / "candidates" / "lines.png")
+    iax = fig.add_axes([0.035, 0.36, 0.93, 0.43])
+    iax.imshow(im)
+    iax.axis("off")
+    if ph > 0.35:
+        ax.text(0.6, 2.05, f"Lines of three or more: {V('line_rule_n')} real, {V('line_rule_null')} with scrambled positions. Most are coincidence.", color=FG, fontsize=20, va="top")
+    if ph > 0.55:
+        ax.text(0.6, 1.45, f"Panels 2 and 3: the same object, {V('line_gap_min')} minutes apart, moving {V('line_rate')} arcseconds per second.", color=FG, fontsize=20, va="top")
+    if ph > 0.75:
+        ax.text(0.6, 0.85, f"Beyond {V('line_sunlit_km')} km the same sightlines are sunlit: most likely untracked high-orbit objects.", color=GREEN, fontsize=20, va="top")
 
 
 def s14_limitations(fig, ph):
     ax = full_ax(fig)
     title(ax, "Honest limitations")
     cards = [
-        ("Placebo scatter", f"Same-size control\nregions: mean R\n{V('placebo_mean')}, SD\n{V('placebo_sd')}.", RED),
-        ("3σ floor", f"A claim needs a\ndeficit of\n{V('power_3sigma_pct')} —\nhowever much data.", ORANGE),
+        ("Placebo scatter", f"Same-size control\nregions: mean R\n{V('placebo_mean_main')}, SD\n{V('placebo_sd_main')}.", RED),
+        ("3σ floor", f"A claim needs a\ndeficit of\n{V('floor_main')}.", ORANGE),
         ("Depth & cuts", f"Alerts turn on\n{V('alert_turnon_mag')} mag\nbrighter than depth;\nC3 loses\n{V('c3_train_loss_pct')} of\ntrain members.", BLUE),
-        ("The i band", f"Unexplained tuning\ndeficit R =\n{V('iband_R')}, on a few\nnights. We do not\nunderstand it.", YELLOW),
+        ("The i band", f"Alone it gives\nR = {V('iband_R_main')}. Not\nsignificant, and not\nunderstood.", YELLOW),
     ]
     x = 0.6
     for head, body, colour in cards:
@@ -107,5 +124,5 @@ def s14_limitations(fig, ph):
         ax.text(x + 0.3, 5.35, body, color=FG, fontsize=18, va="top", linespacing=1.45)
         x += 3.82
     ax.text(0.6, 2.1, "A null would not mean there are no orbiting reflectors, nor that any plate flash is unreal.", color=FG, fontsize=21)
-    ax.text(0.6, 1.5, "POSS-I glint simulation and shape comparison: planned, not done. No statement is made about them.", color=DIM, fontsize=19)
+    ax.text(0.6, 1.5, f"Today's glints on a 1950s plate: {V('sim_per_plate')} per plate, against {V('sim_vasco_per_plate')} catalogued flashes ({V('sim_factor')} times more).", color=DIM, fontsize=19)
     ax.text(0.6, 0.95, "What the test sees: unexplained one-off ZTF flashes above the alert stream's depth, at one orbit radius.", color=DIM, fontsize=19)

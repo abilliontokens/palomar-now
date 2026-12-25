@@ -849,13 +849,20 @@ def _gaia_fetch(client: HttpClient, positions, radius_arcsec: float) -> bytes:
     return body
 
 
+def _gaia_rows(table) -> list[dict]:
+    """GAIA_COLUMNS of every row, masked values as None (ESA sends SOURCE_ID in capitals)."""
+    name = {c.lower(): c for c in table.colnames}
+    return [{c: (None if c not in name or np.ma.is_masked(r[name[c]]) else jsonable(r[name[c]])) for c in GAIA_COLUMNS}
+            for r in table]
+
+
 def prefetch_gaia(client: HttpClient, cands, radius_arcsec: float = GAIA_QUERY_RADIUS_AS) -> None:
     """One TAP query per ``GAIA_BATCH`` uncached candidates, split into the
     per-candidate cache entries :func:`gaia_cone` reads. A failed batch is
     left uncached (gaia_cone then retries that candidate alone)."""
     import io as _io
 
-    from astropy.io.votable import from_table, parse
+    from astropy.io.votable import parse
 
     if client.cache is None:
         return
@@ -872,9 +879,8 @@ def prefetch_gaia(client: HttpClient, cands, radius_arcsec: float = GAIA_QUERY_R
         for s in batch:
             near = angular_sep_arcsec(np.asarray(table["ra"], float), np.asarray(table["dec"], float),
                                       s["ra"], s["dec"]) <= radius_arcsec
-            buf = _io.BytesIO()
-            from_table(table[near]).to_xml(buf)
-            client.cache.put("gaia", _gaia_identity(s, radius_arcsec), buf.getvalue(),
+            # JSON, not VOTable: astropy's fast XML writer put stray bytes into about 5% of the files
+            client.cache.put("gaia", _gaia_identity(s, radius_arcsec), json.dumps(_gaia_rows(table[near])).encode(),
                              {"service": "gaia", "url": f"{GAIA_TAP}/sync", "batch_size": len(batch)})
 
 
@@ -895,15 +901,15 @@ def gaia_cone(client: HttpClient, cand: dict, radius_arcsec: float = GAIA_QUERY_
         body = _gaia_fetch(client, [(s["ra"], s["dec"])], radius_arcsec)
         if client.cache is not None:
             client.cache.put("gaia", identity, body, {"service": "gaia", "url": f"{GAIA_TAP}/sync"})
-    from astropy.io.votable import parse
-    import io as _io
+    if body[:1] == b"[":
+        cat = json.loads(body)
+    else:
+        from astropy.io.votable import parse
+        import io as _io
 
-    table = parse(_io.BytesIO(body)).get_first_table().to_table()
-    table.rename_columns(table.colnames, [c.lower() for c in table.colnames])  # ESA sends SOURCE_ID
+        cat = _gaia_rows(parse(_io.BytesIO(body)).get_first_table().to_table())
     rows = []
-    for r in table:
-        row = {c: (None if c not in r.colnames or np.ma.is_masked(r[c]) else jsonable(r[c]))
-               for c in GAIA_COLUMNS}
+    for row in cat:
         row["sep_catalogue_arcsec"] = float(angular_sep_arcsec(row["ra"], row["dec"], s["ra"], s["dec"]))
         row["ra_epoch"], row["dec_epoch"] = _propagate_gaia(row, s["jd_mid"])
         row["sep_epoch_arcsec"] = float(angular_sep_arcsec(row["ra_epoch"], row["dec_epoch"], s["ra"], s["dec"]))

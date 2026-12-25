@@ -6,10 +6,11 @@ Values marked NUMBERS PENDING have no committed source yet; they are filled
 from `results/main_shadow_*` after the single main run (see `paper/main.typ`
 header) by editing `values.json` only.
 
-92 keys shown. Pending: R_primary.
+109 keys shown. Pending: none.
 
 | Scenes | Key | On screen / narrated | Source |
 |---|---|---|---|
+| S01, S13 | `n_nights_main` | 2,011 | results/q1_main.json |
 | S02 | `poss1_n_plates` | 635 | docs/q4_poss1.md |
 | S02 | `poss1_n_transients` | 107,875 | docs/q4_poss1.md; paper/main.typ Q4 sec |
 | S02 | `telescope` | 48-inch | paper/main.typ intro |
@@ -90,15 +91,31 @@ header) by editing `values.json` only.
 | S12 | `poss1_shadow_mean_per_plate` | 119 | docs/q4_poss1.md weighting note |
 | S12 | `poss1_shuffled_pctile` | 67th percentile | docs/q4_poss1.md shuffled null; paper/main.typ Q4 sec |
 | S12 | `poss1_xe422_share` | 122 of 498 | docs/q4_poss1.md; paper/main.typ Q4 sec |
-| S13, S15 | `R_primary` | NUMBERS PENDING | filled after single main run: results/main_shadow_summary.json (per paper/main.typ header) |
-| S13 | `sigma_sys_umbra` | 0.096 | results/tuning_cal_significance.csv unexplained_now/gr/umbra_42164 |
-| S13 | `tuning_primary_OE` | 1,321 observed / 1,391 expected | results/tuning_cal_significance.csv unexplained_now/gr/umbra_42164 |
+| S13 | `E_primary` | 14,113 | results/main_shadow_summary.json |
+| S13 | `O_primary` | 14,280 | results/main_shadow_summary.json |
+| S13, S15 | `R_primary` | 1.012 | results/main_shadow_summary.json |
+| S13, S15 | `R_primary_hi` | 1.063 | results/main_shadow_summary.json |
+| S13, S15 | `R_primary_lo` | 0.962 | results/main_shadow_summary.json |
+| S13 | `hemi_R_main` | 0.51 | results/robustness_main.csv |
+| S13 | `sigma_sys` | 0.088 | results/main_shadow_summary.json |
 | S13 | `tuning_primary_R` | 0.949 | results/tuning_cal_significance.csv unexplained_now/gr/umbra_42164 |
 | S13 | `tuning_primary_hi` | 1.086 | results/tuning_cal_significance.csv unexplained_now/gr/umbra_42164 |
 | S13 | `tuning_primary_lo` | 0.819 | results/tuning_cal_significance.csv unexplained_now/gr/umbra_42164 |
+| S13, S15 | `verdict_q2` | No deficit or excess detected (both tests below 3σ). | results/main_shadow_summary.json |
 | S14 | `alert_turnon_mag` | about 1.35 | paper/main.typ limitations (alert stream vs maglimit) |
 | S14 | `c3_train_loss_pct` | about 39% | paper/main.typ cuts/limitations |
-| S14 | `iband_R` | 0.56 | paper/main.typ sec controls (i alone, tuning) |
-| S14 | `placebo_mean` | 1.10 | results/tuning_cal_calibration.csv unexplained_now/gr/umbra offsets !=0 |
-| S14 | `placebo_sd` | 0.15 | results/tuning_cal_calibration.csv unexplained_now/gr/umbra offsets !=0 |
-| S14 | `power_3sigma_pct` | about 30% | paper/main.typ detection+limitations secs |
+| S14 | `floor_main` | about 28% | results/main_shadow_summary.json |
+| S14 | `iband_R_main` | 0.77 | results/main_secondary.csv |
+| S14 | `placebo_mean_main` | 1.08 | results/main_shadow_calibration.csv |
+| S14 | `placebo_sd_main` | 0.10 | results/main_shadow_calibration.csv |
+| S14 | `sim_factor` | about 180 | docs/q4_glint_sim.md |
+| S14 | `sim_per_plate` | 0.94 | docs/q4_glint_sim.md; results/q4_glint_sim_predictions.csv |
+| S14 | `sim_vasco_per_plate` | 170 | docs/q4_glint_sim.md |
+| S16 | `line_count` | three | docs/q3_lines.md |
+| S16 | `line_flashes` | seven | docs/q3_lines.md |
+| S16 | `line_gap_min` | 34 | docs/q3_lines.md |
+| S16 | `line_rate` | 4.75 | docs/q3_lines.md |
+| S16 | `line_rule_n` | 1,467 | results/candidates/train_chance.csv |
+| S16 | `line_rule_null` | about 1,420 | results/candidates/train_chance.csv |
+| S16 | `line_sunlit_km` | 60,000 to 70,000 | docs/q3_lines.md |
+| S16 | `n_unexpl_dfs` | 10,170 | results/candidates/q3_ranking.csv (row count) |

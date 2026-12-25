@@ -8,6 +8,15 @@ Questions:
 3. After every known cause is removed, is anything left (especially flashes inside Earth's shadow)?
 4. Does the same code give the same answer on the POSS-I flash catalogue?
 
+## Result in short
+- **No shadow deficit in ZTF.** On 2,011 nights, 14,280 unexplained flashes lie in Earth's shadow at geosynchronous distance against 14,113 expected: ratio 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088. A 3-sigma detection would need a change of about 28%.
+- **The controls work.** Glint trains and geosynchronous satellites avoid the shadow; stars do not.
+- **The expectation decides.** Assuming an even sky, the same flashes show an apparent deficit of about half.
+- **POSS-I:** with a within-plate expectation the 1950s catalogue gives 1.02 (0.91 to 1.36), no deficit.
+- **Left over:** three evenly spaced flash lines in the dark shadow, most likely untracked objects in high orbits (`docs/q3_lines.md`).
+
+Paper draft: `paper/main.pdf`. Not peer reviewed.
+
 The full plan is in `docs/plan.md`. The analysis rules are fixed in `preregistration.md` before the main sample is opened.
 Progress: `STATUS.md`. Dated log of every step: `docs/lab_notebook.md`.
 

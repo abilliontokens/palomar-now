@@ -831,80 +831,73 @@
    "kind": "value"
   },
   "R_primary": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "1.012",
+   "source": "results/main_shadow_summary.json",
    "note": "ZTF main-sample primary R",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "R_primary_lo": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "0.962",
+   "source": "results/main_shadow_summary.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "R_primary_hi": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "1.063",
+   "source": "results/main_shadow_summary.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "O_primary": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "14,280",
+   "source": "results/main_shadow_summary.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "E_primary": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "14,113",
+   "source": "results/main_shadow_summary.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "sigma_sys": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "0.088",
+   "source": "results/main_shadow_summary.json",
    "note": "main-sample systematic",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "verdict_q2": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
-   "note": "preregistered-rule verdict sentence",
-   "status": "pending",
+   "value": "No deficit or excess detected (both tests below 3σ).",
+   "source": "results/main_shadow_summary.json",
+   "note": "preregistered-rule verdict",
+   "status": "measured",
    "kind": "value"
   },
   "n_nights_main": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "2,011",
+   "source": "results/q1_main.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "n_surv_main": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "36,993,911",
+   "source": "results/q1_main.json",
    "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "n_unexpl_dfs": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
+   "value": "10,170",
+   "source": "results/candidates/q3_ranking.csv (row count)",
    "note": "",
-   "status": "pending",
-   "kind": "value"
-  },
-  "n_dossier": {
-   "value": null,
-   "source": "filled after single main run: results/main_shadow_summary.json (per paper/main.typ header)",
-   "note": "",
-   "status": "pending",
+   "status": "measured",
    "kind": "value"
   },
   "ctrl_train_umbra_lo": {
@@ -918,6 +911,111 @@
    "value": "0.298",
    "source": "results/tuning_cal_significance.csv train/gr/umbra_42164",
    "note": "95% CI hi",
+   "status": "measured",
+   "kind": "value"
+  },
+  "floor_main": {
+   "value": "about 28%",
+   "source": "results/main_shadow_summary.json",
+   "note": "3 x total sd",
+   "status": "measured",
+   "kind": "value"
+  },
+  "placebo_mean_main": {
+   "value": "1.08",
+   "source": "results/main_shadow_calibration.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "placebo_sd_main": {
+   "value": "0.10",
+   "source": "results/main_shadow_calibration.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "iband_R_main": {
+   "value": "0.77",
+   "source": "results/main_secondary.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "hemi_R_main": {
+   "value": "0.51",
+   "source": "results/robustness_main.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_rule_n": {
+   "value": "1,467",
+   "source": "results/candidates/train_chance.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_rule_null": {
+   "value": "about 1,420",
+   "source": "results/candidates/train_chance.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_flashes": {
+   "value": "seven",
+   "source": "docs/q3_lines.md",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_count": {
+   "value": "three",
+   "source": "docs/q3_lines.md",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_rate": {
+   "value": "4.75",
+   "source": "docs/q3_lines.md",
+   "note": "arcsec per second, 2025-07-22",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_gap_min": {
+   "value": "34",
+   "source": "docs/q3_lines.md",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "line_sunlit_km": {
+   "value": "60,000 to 70,000",
+   "source": "docs/q3_lines.md",
+   "note": "sightlines leave the umbra at 56,000 to 68,000 km",
+   "status": "measured",
+   "kind": "value"
+  },
+  "sim_per_plate": {
+   "value": "0.94",
+   "source": "docs/q4_glint_sim.md; results/q4_glint_sim_predictions.csv",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "sim_vasco_per_plate": {
+   "value": "170",
+   "source": "docs/q4_glint_sim.md",
+   "note": "",
+   "status": "measured",
+   "kind": "value"
+  },
+  "sim_factor": {
+   "value": "about 180",
+   "source": "docs/q4_glint_sim.md",
+   "note": "",
    "status": "measured",
    "kind": "value"
   }
