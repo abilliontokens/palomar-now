@@ -1443,6 +1443,9 @@ def same_exposure_trains(flashes: pd.DataFrame, target_candids, min_points: int 
     if len(sub) == 0:
         return {"labels": {}, "skipped_exposures": skipped, "n_exposures_checked": 0}
     sub["_jd_key"] = np.round(pd.to_numeric(sub["jd"], errors="coerce").to_numpy(float) * 1e6) / 1e6
+    # Exposures are independent: only those holding a target can label one.
+    targets = {int(c) for c in target_candids}
+    sub = sub[sub["_jd_key"].isin(sub.loc[sub["candid"].isin(targets), "_jd_key"])]
     checked = 0
     for (night, jd_key), grp in sub.groupby(["night", "_jd_key"], sort=False):
         if len(grp) < min_points:
