@@ -586,6 +586,8 @@ def image_coverage(root: Path, cand: dict, window_days: int = COVERAGE_WINDOW_DA
         frame = frame[(frame["obsjd"] >= jd_lo - 3) & (frame["obsjd"] <= jd_hi + 3)]
         jdm = frame["obsjd"].to_numpy(float) + frame["exptime"].to_numpy(float) / 2.0 / 86400.0
         keep = (jdm >= jd_lo) & (jdm <= jd_hi)
+        # A quadrant reaches at most ~0.65 deg from its centre; skip the rest before the exact test.
+        keep &= angular_sep_arcsec(frame["ra"].to_numpy(float), frame["dec"].to_numpy(float), ra, dec) <= 1.5 * 3600
         frame = frame[keep].reset_index(drop=True)
         for i in range(len(frame)):
             r = frame.iloc[i]
