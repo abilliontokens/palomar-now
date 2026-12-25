@@ -75,7 +75,14 @@ class RangeReader(io.RawIOBase):
         self.url, self.s = url, session
         r = self.s.head(url, timeout=120, allow_redirects=True)
         r.raise_for_status()
-        self.size = int(r.headers["Content-Length"])
+        length = r.headers.get("Content-Length")
+        if length is None:  # UW sends none for a 0-byte tarball (e.g. 20260202)
+            with self.s.get(url, timeout=120, stream=True) as body:
+                body.raise_for_status()
+                if next(body.iter_content(1), b""):
+                    raise IOError(f"{url}: no Content-Length on a non-empty file")
+            length = 0
+        self.size = int(length)
         self.pos = 0
         self.buf = memoryview(b"")
         self.reconnects = 0
