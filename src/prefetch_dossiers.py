@@ -8,6 +8,7 @@ ten minutes.
 """
 import argparse
 import csv
+import io
 import sys
 import threading
 import time
@@ -100,7 +101,8 @@ def run_tns(cands: list[dict]):
             radius /= 2
             continue
         head = next(csv.reader(lines[:1]))
-        rows = list(csv.reader(lines[1:]))
+        # entries without coordinates cannot be matched; a remark may contain line breaks
+        rows = [x for x in csv.reader(io.StringIO(r.text)) if len(x) == len(head) and x[head.index("DEC")] and x[0] != head[0]]
         inside = np.flatnonzero(left & (D.angular_sep_arcsec(ra, dec, ra[i], dec[i]) <= radius * 3600))
         if rows:
             c = SkyCoord([f"{x[head.index('RA')]} {x[head.index('DEC')]}" for x in rows], unit=("hourangle", "deg"))
@@ -109,7 +111,9 @@ def run_tns(cands: list[dict]):
                 "cone": {"ra": ra[i], "dec": dec[i], "radius_deg": radius, "rows": len(rows)}}
         for k in inside:
             near = np.flatnonzero(D.angular_sep_arcsec(c.ra.deg, c.dec.deg, ra[k], dec[k]) <= 5.0) if rows else []
-            body = "\n".join([lines[0], *(lines[1 + j] for j in near)]) + "\n"
+            text = io.StringIO()
+            csv.writer(text, quoting=csv.QUOTE_ALL, lineterminator="\n").writerows([head, *(rows[j] for j in near)])
+            body = text.getvalue()
             cache.put("tns_public", ident[k], body.encode(), {**meta, "bytes": len(body)})
         left[inside] = False
         radius = TNS_CONE_DEG

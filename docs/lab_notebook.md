@@ -163,3 +163,7 @@ Dated entries. Every install, download, decision, deviation and result goes here
 - **Number review of the paper (2026-12-25).** A separate agent compared about 550 numbers with the result files; its corrections were applied.
 - **Video (2026-12-25).** Narrated with Kokoro. The first render said that defects cannot occur on a digital camera, which is wrong; corrected, and a scene on the star-width check added.
 - **Review of the width-check text (2026-12-25).** A separate agent checked about 230 numbers; none in the tables was wrong. Wording corrected: the share by eye (88%) and by the rule (two thirds) are now kept apart, and the tuning-night range is given separately.
+- **Final dossiers (2026-12-25).** 10,170 rebuilt from the complete replies, none failed: Tier 0 7,354, Tier 1 2,168, Tier 2 648, Tier 3 none (`src/q3_numbers.py`, `results/q3_counts.json`).
+  - 93 have a known cause other than the width rule: 59 are 11 outer moons of the giant planets, 15 are transients in the Transient Name Server, 17 lie on a Gaia star, one is a further asteroid and one a satellite. 68 of the 74 moons and transients pass the width rule, which used none of them.
+  - The Transient Name Server job had crashed on entries without coordinates and left 272 candidates unchecked, while its log ended with "EXIT 0". Parser fixed, all 272 checked, one more match.
+  - Cutouts were completed only for the star-like candidates (all three images for 2,749 of 2,891) and stopped for the rest (3,240 of 7,279).

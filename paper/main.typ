@@ -25,7 +25,6 @@
   night_range_main: "2018-06-02 to 2026-10-25",    // "YYYY-MM-DD to YYYY-MM-DD"
   n_images_main: "31,842,652",       // quadrant images in the denominator
   n_loose_main: "93,619,063",        // loose one-offs in (cut-flow start)
-  cf_C1: none, cf_C2: none, cf_C3: none, cf_C4: none, cf_C5: none, cf_C6: none,
   n_surv_main: "36,993,911",         // C1-C7 survivors (cut-flow end)
   surv_per_image_main: "1.16",
   // --- Q1: groups on the main sample -----------------------------------------
@@ -37,7 +36,6 @@
   n_unexpl: "2,416,600", f_unexpl: "6.53%",
   rate_unexpl_img: "0.072",     // unexplained one-offs per image (g+r)
   rate_unexpl_deg2hr: "11.4",  // per deg^2 per hour above the stated limit
-  rate_limit_mag: none,      // magnitude limit attached to the rate
   // --- Q2: primary test (unexplained, g+r, umbra, 42,164 km) -----------------
   O_primary: "14,280", E_primary: "14,113.0",
   R_primary: "1.012", R_primary_lo: "0.962", R_primary_hi: "1.063",
@@ -66,16 +64,11 @@
   controls_verdict: "Every control met its expectation. The GEO-satellite control passes narrowly: its interval crosses the limit of 0.5, and its ratio is well above the tuning value.",    // one sentence: did every control behave as preregistered?
   // --- Q3 ---------------------------------------------------------------------
   n_unexpl_dfs: "10,170",        // unexplained flashes inside the DFS at 42,164 km (dossiers)
-  n_dossier: none,
-  n_tier0: none, n_tier1: none, n_tier2: none, n_tier3: none,
+  n_dossier: "10,170",
+  n_tier0: "7,354", n_tier1: "2,168", n_tier2: "648", n_tier3: "0",
   n_mover3: "19",            // of the dossiers, flagged as >= 3-epoch mover tracklets
-  n_gaia_match: none,        // dossier candidates with a Gaia DR3 counterpart
-  verdict_q3: none,
+  verdict_q3: "After all checks, 2,816 star-like flashes remain without an identification. By eye most of the flashes that pass the width rule still look like detector hits, and the rest are what unlisted satellites, uncatalogued asteroids and faint stellar flares would give. We found no candidate that needs another explanation.",
   // --- robustness, deviations, wrap-up ----------------------------------------
-  robustness_summary: none,
-  deviations_main: none,     // list of post-freeze deviations, or "none"
-  abstract_main: none,       // 1-2 sentences for the abstract
-  conclusion_q1: none, conclusion_q2: none, conclusion_q3: none,
 )
 
 // ----------------------------------------------------------------------------
@@ -570,9 +563,16 @@ Everything in this section was done after the primary result was known. It is ex
 
 == Q3: what is left <sec:q3>
 
-Every unexplained flash (all bands) inside the DFS at 42,164 km gets a dossier: #main[n_dossier] in total (@sec:cand). #main[n_tier0] are explained by a check that the bulk labels do not make, #main[n_tier1] are single unexplained events (Tier 1) and #main[n_tier2] meet the Tier 2 rule or are mover tracklets. None is Tier 3.
+Every unexplained flash (all bands) inside the DFS at 42,164 km gets a dossier: #main[n_dossier] in total (@sec:cand). #main[n_tier0] are explained or probably explained (Tier 0), #main[n_tier1] are single unexplained events (Tier 1) and #main[n_tier2] meet the Tier 2 rule or are mover tracklets. None is Tier 3. @fig:skymap shows where they lie.
+
+#figure(
+  image("figures/skymap.pdf", width: 90%),
+  caption: [Unexplained flashes in the DFS on the sky. They follow the ecliptic, because the shadow does. The gap near right ascension 270° is where the shadow lies far south and the Galactic plane crosses it.],
+) <fig:skymap>
 
 *Most candidates are probably detector hits.* Of the 10,170 flashes, 2,891 (28%) pass the width rule of @sec:starlike at the 5th percentile. The other 7,279 are marked as probable detector hits (Tier 0).
+
+*Some have ordinary names.* The dossier checks explain 93 candidates: 59 are 11 outer moons of Jupiter, Saturn, Uranus and Neptune, most often Carme, Sinope and Nereid, which the asteroid catalogue does not contain; 15 are supernovae or supernova candidates reported to the Transient Name Server; 17 lie on a Gaia star; one is a further asteroid and one a catalogued satellite. The moons and the reported transients test the width rule, since they are real light and played no part in setting it: 68 of 74 (92%) are star-like, against 28% of all candidates.
 
 *Most Tier 2 groups are chance.* The rule marks 1,467 candidates in lines of three or more. Moving every flash by 0.05° to 0.2° in a random direction gives 1,420 ± 31 (20 trials). Crowded exposures line up three points easily. Among the star-like flashes alone it marks 364 against 351 ± 20, so removing the detector hits brings out no further lines.
 
@@ -673,7 +673,7 @@ The checks change the thresholds, split the data by half and by year, drop field
 // ============================================================================
 = Candidates <sec:cand>
 
-Each unexplained flash inside the DFS at 42,164 km gets a dossier (`results/candidates/<id>/`) containing the science, template and difference cutouts where the archive returned them, links to deep Pan-STARRS and Legacy Survey images, a check against the Transient Name Server, the ZTF DR24 source history, other alerts within 5″ at any epoch, the nearest satellite and solar-system objects, quadrant and artifact checks, its position and depth in the shadow, a Gaia DR3 cross-match, and a checklist of ways to explain it away with every item marked. Candidates are ranked by, in order: three-epoch mover tracklet (probably an asteroid, low priority); the Tier 2 rules; and depth inside the shadow. Flashes outside the shadow are counted and summarised but not individually followed.
+Each unexplained flash inside the DFS at 42,164 km gets a dossier (`results/candidates/<id>/`) containing the science, template and difference cutouts where they were fetched (all three for 2,749 of the 2,891 star-like candidates and for 3,240 of the others), links to deep Pan-STARRS and Legacy Survey images, a check against the Transient Name Server, the ZTF DR24 source history, other alerts within 5″ at any epoch, the nearest satellite and solar-system objects, quadrant and artifact checks, the width rule of @sec:starlike, its position and depth in the shadow, a Gaia DR3 cross-match, and a checklist of ways to explain it away with every item marked. Candidates are ranked by, in order: three-epoch mover tracklet (probably an asteroid, low priority); the Tier 2 rules; and depth inside the shadow. Flashes outside the shadow are counted and summarised but not individually followed.
 
 The evidence tiers, recorded per candidate, are:
 

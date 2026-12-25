@@ -29,5 +29,5 @@ ax.scatter(*xy([358.303, 307.956, 121.538], [-3.970, -24.965, 15.877]), marker="
 ax.set_xticks(np.radians([-120, -60, 0, 60, 120]))
 ax.set_xticklabels(["120°", "60°", "0°", "300°", "240°"])
 ax.grid(alpha=0.3)
-ax.legend(loc="lower right", bbox_to_anchor=(1.05, -0.12), fontsize=6.5)
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.03), ncol=3, fontsize=7, markerscale=2, frameon=False)
 save(fig, "skymap")

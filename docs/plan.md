@@ -319,14 +319,14 @@ Discovery protocol:
 
 ## 10. Deliverables
 
-- [ ] `preregistration.md` (timestamped)
-- [ ] `docs/prior_work.md`, `docs/lab_notebook.md`, `STATUS.md`
-- [ ] Cut-flow table, shadow-test results for every group, detection-rate and power curves
-- [ ] Candidate dossiers (`results/candidates/`)
-- [ ] ZTF versus POSS-I comparison
-- [ ] GitHub repo (code) and a Zenodo DOI (derived data)
-- [ ] Paper PDF, plus a preprint
-- [ ] Explainer video (MP4 with subtitles)
+- [x] `preregistration.md` (timestamped)
+- [x] `docs/prior_work.md`, `docs/lab_notebook.md`, `STATUS.md`
+- [x] Cut-flow table, shadow-test results for every group, detection-rate and power curves
+- [x] Candidate dossiers (`results/candidates/`)
+- [x] ZTF versus POSS-I comparison
+- [ ] GitHub repo (code): done. Zenodo DOI (derived data): needs the owner's account, files ready (`docs/release.md`)
+- [ ] Paper PDF: done. Preprint: needs author names and the owner's decision
+- [x] Explainer video (MP4 with subtitles)
 
 ## 11. First actions when you say go
 

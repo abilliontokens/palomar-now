@@ -14,7 +14,7 @@ Questions:
 - **The controls work.** Glint trains and geosynchronous satellites avoid the shadow; stars do not.
 - **The expectation decides.** Assuming an even sky, the same flashes show an apparent deficit of about half.
 - **POSS-I:** with a within-plate expectation the 1950s catalogue gives 1.02 (0.91 to 1.36), no deficit.
-- **Left over:** three evenly spaced flash lines in the dark shadow, most likely untracked objects in high orbits (`docs/q3_lines.md`).
+- **Left over:** of 10,170 unexplained flashes in the darkest part of the shadow, 7,279 are probably detector hits and 75 more have a known cause (mostly outer moons of the giant planets and supernovae). 2,816 stay unidentified, among them three evenly spaced flash lines in the dark shadow, most likely untracked objects in high orbits (`docs/q3_lines.md`).
 
 Paper draft: `paper/main.pdf`. Not peer reviewed.
 

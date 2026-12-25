@@ -24,6 +24,7 @@ Most unexplained flashes are sharper than a star image and probably detector hit
 
 ## Candidates
 Three evenly spaced flash lines, Tier 2, most likely untracked objects in high orbits. Nothing in Tier 3.
+10,170 dossiers: 7,354 Tier 0 (7,279 probable detector hits, 75 star-like with a known cause), 2,168 Tier 1, 648 Tier 2 (about what chance alignments give).
 
 ## Open
 Owner decisions are listed in `docs/release.md`.
