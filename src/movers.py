@@ -395,6 +395,8 @@ def label_movers(targets: pd.DataFrame, partners: pd.DataFrame | None = None,
     seen_tri: set[tuple[int, int, int]] = set()
     for a, b in zip(i.tolist(), j.tolist()):
         lo, hi = (a, b) if a < b else (b, a)
+        if lo >= n_t:  # targets come first: no target in this triangle
+            continue
         common = adj.get(lo, set()) & adj.get(hi, set())
         for c in common:
             if c <= hi:
