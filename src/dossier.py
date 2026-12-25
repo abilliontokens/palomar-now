@@ -1352,6 +1352,34 @@ def moon_info(cand: dict) -> dict:
             "note": "illumination from the Sun-Moon elongation (geometric)."}
 
 
+MOVER_COLS = ["candid", "ra", "dec", "jd", "magpsf", "pid"]
+
+
+def night_movers(root: Path, night: str, targets: pd.DataFrame) -> pd.DataFrame | None:
+    """movers.label_movers for ``targets`` against the night's loose one-off pool,
+    or None without a oneoff table. Only pool rows a target could be linked with
+    (within the fastest rate times the night's time span) are passed on: every
+    member of a pair or tracklet of a target is that close to it, and the whole
+    pool of a dense night takes many minutes."""
+    import movers
+    import pyarrow.parquet as pq
+    from scipy.spatial import cKDTree
+
+    path = Path(root) / "data" / "alerts" / night / "oneoff.parquet"
+    if not path.exists():
+        return None
+    pool = pq.read_table(path, columns=MOVER_COLS).to_pandas().dropna(subset=["ra", "dec", "jd"])
+    span_d = float(pool["jd"].max() - pool["jd"].min()) if len(pool) else 0.0
+    reach = np.radians(min(movers.MoverParams().rate_max_deg_day * span_d, 180.0))
+    if len(pool):
+        tree = cKDTree(movers._unit_vectors(pool["ra"].to_numpy(float), pool["dec"].to_numpy(float)))
+        near = tree.query_ball_point(
+            movers._unit_vectors(targets["ra"].to_numpy(float), targets["dec"].to_numpy(float)),
+            2.0 * np.sin(reach / 2.0) + 1e-9)
+        pool = pool.iloc[sorted(set().union(*near))]
+    return movers.label_movers(targets[MOVER_COLS], partners=pool)
+
+
 def mover_result(root: Path, cand: dict) -> dict:
     """Mover label: from the flash row, else computed on the night's pool."""
     flash = cand.get("flash") or {}
@@ -1364,18 +1392,13 @@ def mover_result(root: Path, cand: dict) -> dict:
                 "dt_h": flash.get("mover_dt_h"),
                 "partner_candids": str(flash.get("mover_partner_candids") or ""),
                 "resid_arcsec": flash.get("mover_resid_arcsec")}
-    import movers
-    import pyarrow.parquet as pq
-
     alert = dict(cand["alert"])
     alert.setdefault("pid", None)
     night = str(cand["night"])
-    path = Path(root) / "data" / "alerts" / night / "oneoff.parquet"
-    if not path.exists():
+    target = pd.DataFrame([{k: alert.get(k) for k in MOVER_COLS}])
+    lab = night_movers(root, night, target)
+    if lab is None:
         return {"source": "none", "label": "", "note": f"no oneoff table for night {night}"}
-    pool = pq.read_table(path, columns=["candid", "ra", "dec", "jd", "magpsf", "pid"]).to_pandas()
-    target = pd.DataFrame([{k: alert.get(k) for k in ("candid", "ra", "dec", "jd", "magpsf", "pid")}])
-    lab = movers.label_movers(target, partners=pool)
     row = lab.iloc[0] if len(lab) else {}
     return {"source": "computed_same_night",
             "label": str(row.get("mover_label") or ""),
@@ -2029,7 +2052,16 @@ def select_q3(results_dir, flashes_path=None, open_main: bool = False, region: s
     labels = trains["labels"]
     sel["train_n"] = [int(labels.get(int(c), (0, -1))[0]) for c in sel["candid"]]
     sel["tier2_train"] = sel["train_n"] >= SAME_EXPOSURE_TRAIN_MIN
-    sel["mover_label"] = sel.get("mover_label", pd.Series("", index=sel.index)).fillna("")
+    if "mover_label" not in sel.columns:  # the runner does not compute them
+        if "pid" not in sel.columns:
+            sel["pid"] = np.nan
+        labels_by_candid: dict = {}
+        for night, group in sel.groupby("night"):
+            lab = night_movers(results_dir.parent, night, group)
+            if lab is not None:
+                labels_by_candid.update(zip(lab["candid"], lab["mover_label"]))
+        sel["mover_label"] = sel["candid"].map(labels_by_candid)
+    sel["mover_label"] = sel["mover_label"].fillna("")
     sel["is_mover_tracklet"] = sel["mover_label"].astype(str) == "tracklet"
     if "dfs_margin_deg" not in sel.columns:
         sel["dfs_margin_deg"] = np.nan
