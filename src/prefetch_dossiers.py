@@ -26,7 +26,7 @@ ap.add_argument("--root", default=".")
 ap.add_argument("--ranking", default="results/candidates/q3_ranking.csv")
 ap.add_argument("--flashes", default="results/main_shadow_flashes.parquet")
 ap.add_argument("--cache-dir", default="data/dossier_cache")
-ap.add_argument("--services", default="gaia,skybot,mpchecker,tns,lightcurve,cutouts,legacy")
+ap.add_argument("--services", default="gaia,skybot,mpchecker,tns,objects,cutouts,legacy")
 ap.add_argument("--passes", type=int, default=3)
 args = ap.parse_args()
 root = Path(args.root)
@@ -123,10 +123,61 @@ def run_tns(cands: list[dict]):
     print(f"{time.strftime('%F %T')} tns: DONE after {n} cones", flush=True)
 
 
+OBJECTS_TABLE = "ztf_objects_dr24"
+OBJECTS_BATCH = 200
+
+
+def run_objects(cands: list[dict]):
+    """ZTF data-release objects within 5 arcsec of every candidate, by TAP table upload.
+
+    Replaces one light-curve request per candidate (30 s each on average)."""
+    import io
+
+    import requests
+    from astropy.table import Table
+
+    cache = D.DiskCache(Path(args.cache_dir))
+    todo = [s for s in map(D.candidate_summary, cands) if cache.get("irsa_objects", str(s["candid"]))[0] is None]
+    sql = (f"SELECT u.candid, o.oid, o.ra, o.dec, o.nobs, o.ngoodobs, o.medianmag FROM {OBJECTS_TABLE} AS o, "
+           "TAP_UPLOAD.u AS u WHERE CONTAINS(POINT('ICRS', o.ra, o.dec), "
+           f"CIRCLE('ICRS', u.ra, u.dec, {5.0 / 3600.0!r})) = 1")
+    fails = 0
+    for lo in range(0, len(todo), OBJECTS_BATCH):
+        batch = todo[lo:lo + OBJECTS_BATCH]
+        buf = io.BytesIO()
+        Table(rows=[(s["candid"], s["ra"], s["dec"]) for s in batch], names=("candid", "ra", "dec")).write(buf, format="votable")
+        for attempt in range(4):
+            try:
+                r = requests.post("https://irsa.ipac.caltech.edu/TAP/sync", timeout=900, headers={"User-Agent": D.UA},
+                                  data={"QUERY": sql, "FORMAT": "csv", "MAXREC": 200000, "UPLOAD": "u,param:t",
+                                        "REQUEST": "doQuery", "LANG": "ADQL"}, files={"t": ("t.vot", buf.getvalue())})
+                r.raise_for_status()
+                if not r.text.startswith("candid,oid"):
+                    raise ValueError(r.text[:200])
+                break
+            except (requests.RequestException, ValueError) as exc:
+                print(f"objects: batch {lo}: {exc!r}"[:300], flush=True)
+                time.sleep(30)
+        else:
+            fails += len(batch)
+            continue
+        got = pd.read_csv(io.StringIO(r.text))
+        for s in batch:
+            g = got[got["candid"] == s["candid"]]
+            sep = D.angular_sep_arcsec(g["ra"].to_numpy(float), g["dec"].to_numpy(float), s["ra"], s["dec"])
+            rows = [{"oid": int(o), "n_epochs": int(n), "n_good": int(k), "min_sep_arcsec": float(d),
+                     "mag_median": float(m) if k else None}
+                    for o, n, k, m, d in zip(g["oid"], g["nobs"], g["ngoodobs"], g["medianmag"], sep)]
+            cache.put("irsa_objects", str(s["candid"]), D.json.dumps(rows).encode(),
+                      {"service": "irsa_objects", "table": OBJECTS_TABLE,
+                       "fetched_at": time.strftime("%FT%T+00:00", time.gmtime())})
+        print(f"{time.strftime('%F %T')} objects: {lo + len(batch)}/{len(todo)}, {len(got)} rows", flush=True)
+    print(f"{time.strftime('%F %T')} objects: DONE, {fails} missing", flush=True)
+
+
 CHECKS = {
     "skybot": lambda c, x: D.skybot_cone(c, x)["ok"],
     "mpchecker": lambda c, x: D.mpchecker(c, x)["ok"],
-    "lightcurve": lambda c, x: D.irsa_lightcurve(c, x)["ok"],
     "cutouts": cutouts,
     "legacy": legacy,
 }
@@ -172,7 +223,7 @@ def run(service: str, cands: list[dict]):
 
 cands = load_candidates()
 print(f"{len(cands)} candidates", flush=True)
-threads = [threading.Thread(target=run_tns, args=(cands,), name=s) if s == "tns" else
+threads = [threading.Thread(target={"tns": run_tns, "objects": run_objects}[s], args=(cands,), name=s) if s in ("tns", "objects") else
            threading.Thread(target=run, args=(s, cands), name=s) for s in args.services.split(",")]
 for t in threads:
     t.start()

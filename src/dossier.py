@@ -1138,6 +1138,14 @@ def irsa_lightcurve(client: HttpClient, cand: dict, radius_arcsec: float = 5.0) 
     *history* summary: distinct objects, epochs, magnitudes -- per-visit forced
     magnitudes need an IRSA account and are not fetched here)."""
     s = candidate_summary(cand)
+    if client.cache is not None:  # batch answer from prefetch_dossiers.py (IRSA TAP objects table)
+        body, meta = client.cache.get("irsa_objects", str(s["candid"]))
+        if body is not None:
+            objs = sorted(json.loads(body), key=lambda o: o["min_sep_arcsec"])
+            return {"service": "irsa_objects", "ok": True, "n_epochs": sum(o["n_epochs"] for o in objs),
+                    "n_objects": len(objs), "objects": objs[:20],
+                    "note": f"{meta['table']}: number of DR epochs per object (n_good: unflagged ones); "
+                            "a persistent source at the position shows up here."}
     params = {"POS": f"CIRCLE {s['ra']} {s['dec']} {radius_arcsec/3600.0}", "FORMAT": "CSV"}
     try:
         body, _meta = client.fetch("irsa_lightcurves", "GET", IRSA_LC_URL, params=params, timeout=180)
