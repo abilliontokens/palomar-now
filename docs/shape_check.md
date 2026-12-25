@@ -57,3 +57,39 @@ Held-out asteroids pass at 95.4%, glint-train members at 92.7%, flashes matched 
 Expected ordinary cause of a deficit: single glints of satellites that have no usable elements or
 fall outside the match limits. Karpov and Peloton estimate that at least 20% of isolated one-frame
 events are satellite glints. Such glints vanish in the shadow like the trains do.
+
+## Follow-up result (2026-12-25)
+
+Umbra at 42,164 km, g and r. The third column counts the blind cutouts that pass the threshold and look sharp by eye.
+
+| threshold | flashes | sharp by eye | O | E | R | 95% interval | z against 1 | z against the placebo mean |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 742,034 | 31 of 51 | 3,912 | 4,619.7 | 0.847 | 0.768 to 0.921 | -2.01 | -2.53 |
+| 0.10 | 552,308 | 19 of 38 | 3,128 | 3,788.8 | 0.826 | 0.742 to 0.904 | -2.54 | -3.13 |
+| 0.20 | 390,306 | 12 of 30 | 2,378 | 3,013.1 | 0.789 | 0.700 to 0.872 | -3.04 | -3.55 |
+| 0.30 | 314,094 | 6 of 23 | 2,008 | 2,587.7 | 0.776 | 0.683 to 0.862 | -2.87 | -3.26 |
+| 0.50 | 224,055 | 2 of 18 | 1,466 | 1,967.6 | 0.745 | 0.649 to 0.835 | -3.42 | -3.82 |
+
+Other regions, 5th percentile threshold: dfs_42164 R = 0.824 [0.732, 0.916]; umbra_8371 R = 0.955 [0.938, 0.970]; umbra_16371 R = 0.952 [0.908, 0.993]; umbra_26371 R = 0.922 [0.874, 0.969].
+
+Selection control: the asteroid pass rate inside the umbra is 1.0010 [0.9982, 1.0036] times the rate outside on the same 1,337 nights (129,572 asteroids inside). The rule does not remove more flashes in the shadow.
+
+The deficit deepens as detector hits are removed, and the strictest step passes both 3-sigma tests.
+This is still a pattern found after the result, with five thresholds tried on the same flashes, and
+not a confirmed detection.
+
+## Two further tests, predictions fixed before running
+
+**A. Tuning nights.** The 249 tuning nights are a separate sample of flashes. Statistic: star-like at the
+50th percentile, g and r, umbra at 42,164 km, thresholds from the main-sample asteroids, unchanged.
+Prediction: R below 1, near the 0.745 of the main sample. The sample is about nine times smaller, so
+the bootstrap error will be about 0.15 and a 3-sigma confirmation is out of reach. It can only agree or
+disagree. The 5th percentile step is printed for completeness. For all unexplained flashes the tuning
+value was already known (0.949).
+
+**B. Season.** Seen from Palomar the geosynchronous belt lies near declination -5.5 deg. The shadow crosses
+it around the equinoxes and misses it around the solstices. Split of the main nights: Sun declination
+within 12 deg of the equator ("equinox") against the rest ("solstice").
+Prediction if ordinary geosynchronous satellites cause the deficit: it sits in the equinox nights, and the
+solstice value lies closer to the placebo mean. A population on orbits of every inclination would show the
+same deficit in both.

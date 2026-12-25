@@ -204,10 +204,92 @@ def followup(n_boot):
     (OUT / "shape_main_selection.json").write_text(json.dumps(ctl, indent=1))
 
 
+def _say(name, est, x, regions, n_boot):
+    import run_robustness as rr
+    seed = 20261222 + rr.CAL_SEED_OFFSET
+    res = [est.run(x, g, n_boot, seed + i) for i, g in enumerate(regions)]
+    row = rr.make_row(name, regions[0], "", real=res[0], cal=rr.calibrate(res[0], res[1:]), n_flashes=len(x))
+    print({k: (round(row[k], 4) if isinstance(row[k], float) else row[k]) for k in (
+        "variant", "n_flashes", "n_nights", "O", "E", "R", "ci_lo", "ci_hi", "boot_sd", "sigma_sys", "z_calibrated",
+        "placebo_mean", "z_centred", "p_centred")}, flush=True)
+    return row
+
+
+def _sun_dec(nights):
+    from astropy.coordinates import get_sun
+    from astropy.time import Time
+    t = Time([f"{n[:4]}-{n[4:6]}-{n[6:]}T08:00:00" for n in nights])
+    return np.asarray(get_sun(t).dec.deg)
+
+
+def season(n_boot):
+    """Prediction B of docs/shape_check.md."""
+    import run_robustness as rr
+    import run_shadow_test as rst
+    u = pd.read_parquet(OUT / "shape_main_unexplained.parquet")
+    r = pd.read_parquet(OUT / "shape_main_reference.parquet")
+    ast = r[(r["kind"] == "asteroid") & r["seeing_px"].notna() & r["bimage"].notna()]
+    steps = (0.05, 0.20, 0.50)
+    for p in steps:
+        u[f"p{p}"] = u["bimage"] >= threshold(ast, u, p)
+    fl = pd.read_parquet(OUT / "main_shadow_flashes.parquet", columns=[
+        "candid", "pid", "ra", "dec", "jd", "fid", "sgscore1", "neargaia", "distpsnr1", "ssdistnr"])
+    fl = fl[fl["fid"].isin((1, 2))].merge(u[["candid"] + [f"p{p}" for p in steps]], on="candid", validate="1:1")
+    img = rr.Images(OUT / "coverage_main_shadow.parquet", rst.select_primary_nights(ROOT, None, True)[0], ROOT, [],
+                    fl["pid"].to_numpy(), None)
+    F = rst.prepare_flashes(fl, img.flash_images)
+    nights = np.unique(img.table["night"])
+    lab = {n: str(n) for n in nights}
+    dec = dict(zip(nights, _sun_dec([lab[n] for n in nights])))
+    rows = []
+    for name, want in (("equinox", True), ("solstice", False)):
+        keep = {n for n in nights if (abs(dec[n]) < 12) == want}
+        est = rr.NightEstimator(img.table[img.table["night"].isin(keep)], rst.ECL_STRATA)
+        for p in steps:
+            rows.append(_say(f"{name} p{p:.2f}", est, F[F["night"].isin(keep) & F[f"p{p}"]], rr.REGION_NAMES, n_boot))
+        sharp = F[F["night"].isin(keep) & ~F["p0.05"]]
+        rows.append(_say(f"{name} too sharp", est, sharp, rr.REGION_NAMES, n_boot))
+    pd.DataFrame(rows).to_csv(OUT / "shape_main_season.csv", index=False)
+
+
+def confirm(n_boot):
+    """Prediction A of docs/shape_check.md: the tuning nights."""
+    import run_robustness as rr
+    import run_shadow_test as rst
+    nights = rst.select_primary_nights(ROOT, None, False)[0]
+    cache = OUT / "coverage_tuning_cal.parquet"
+    if not cache.exists():
+        rst.build_coverage(ROOT, nights, cache, rebuild=True)
+    c2 = cuts.C2Table(ROOT)
+    parts = []
+    for i, n in enumerate(nights):
+        x, _, _ = rr.process_night(ROOT, n, [rr.SPEC["base"]], {1.5: c2}, OUT / "satlabels", OUT / "astlabels", False)
+        if x is None:
+            continue
+        w = pq.ParquetFile(ROOT / "data/alerts" / n / "oneoff.parquet").read(["candid", "magpsf", "bimage"]).to_pandas()
+        s = cuts._irsa_for_night(ROOT, n).drop_duplicates("pid").set_index("pid")["seeing"]
+        x = x.merge(w.drop_duplicates("candid"), on="candid")
+        x["seeing_px"] = pd.to_numeric(x["pid"].map(s), errors="coerce") / cuts.PIXEL_SCALE_ARCSEC
+        parts.append(x)
+        if i % 50 == 49:
+            print(i + 1, "of", len(nights), "tuning nights", flush=True)
+    U = pd.concat(parts, ignore_index=True)
+    U = U[rr.variant_flash_mask(U, rr.Variant("baseline", "baseline", ""))].reset_index(drop=True)
+    r = pd.read_parquet(OUT / "shape_main_reference.parquet")
+    ast = r[(r["kind"] == "asteroid") & r["seeing_px"].notna() & r["bimage"].notna()]
+    U["p05"], U["p50"] = (U["bimage"] >= threshold(ast, U, p) for p in (0.05, 0.50))
+    img = rr.Images(cache, nights, ROOT, [], U["pid"].to_numpy(), None)
+    F = rst.prepare_flashes(U, img.flash_images)
+    est = rr.NightEstimator(img.table, rst.ECL_STRATA)
+    rows = [_say(k, est, x, rr.REGION_NAMES, n_boot) for k, x in (
+        ("tuning all", F), ("tuning p0.50", F[F["p50"]]), ("tuning p0.05", F[F["p05"]]), ("tuning too sharp", F[~F["p05"]]))]
+    pd.DataFrame(rows).to_csv(OUT / "shape_tuning_confirm.csv", index=False)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=("measure", "test", "followup"))
+    ap.add_argument("step", choices=("measure", "test", "followup", "season", "confirm"))
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--n-boot", type=int, default=10_000)
     a = ap.parse_args()
-    measure(a.workers) if a.step == "measure" else {"test": test, "followup": followup}[a.step](a.n_boot)
+    measure(a.workers) if a.step == "measure" else {"test": test, "followup": followup, "season": season, "confirm": confirm}[a.step](a.n_boot)
