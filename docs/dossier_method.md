@@ -16,7 +16,8 @@ magpsf, group`, the label columns (`sat_class`, `asteroid_now`,
 `neargaia`, `ecl_band`, `maglimit`), geometry (`ang_geocentric_deg`,
 `umbra_edge_deg`, `dfs_margin_deg` = geocentric angle inside the umbra edge
 at 42,164 km, `reachable`), every `in_<region>` flag (umbra/DFS at all radii
-plus the twelve placebos), and the mover columns described below.
+plus the twelve placebos). Mover labels are not in this table; the selection
+computes them.
 
 ## Selection (Amendment 2 G)
 
@@ -110,10 +111,9 @@ Checks assembled:
   table.
 - **Moon.** Separation, illumination (from the Sun–Moon elongation) and
   altitude at mid-exposure from astropy's built-in ephemeris.
-- **Movers.** From the flash table's `mover_*` columns when present
-  (`mover_labels_for_night` in the runner: unexplained survivors labelled
-  against the night's loose one-off pool), else computed on demand for that
-  night. Pair labels are reported but never explain (region-dependent false
+- **Movers.** Computed by `night_movers` for the selected flashes of a night,
+  against the detections of the night's loose one-off pool that are close
+  enough to be linked with one of them. Pair labels are reported but never explain (region-dependent false
   rate, docs/movers.md); a tracklet is inconclusive and proposes Tier 2 at
   low priority (about half of tracklet-labelled unexplained flashes are
   false even so).
