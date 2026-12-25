@@ -1695,14 +1695,20 @@ def build_checklist(ev: dict) -> list[dict]:
         items.append(_item("image_quality", "Bad image / subtraction (infobits, alerts per image)",
                            "not_checked", "IRSA image row unavailable."))
     elong, fratio = streak.get("elong"), streak.get("fwhm_ratio")
-    if streak.get("is_streak_like"):
-        items.append(_item("cosmic_ray_or_artifact", "Cosmic ray / sharp artifact (C3/C6 scores)",
+    b_min = _num_or_none(flash.get("b_min"))  # star-width rule, docs/shape_check.md
+    if b_min is not None and not flash.get("starlike"):
+        items.append(_item("cosmic_ray_or_artifact", "Cosmic ray / sharp artifact (star width, C3/C6 scores)", "likely",
+                           f"sharper than a star image: bimage={alert.get('bimage')} px, below the {b_min:.2f} px that "
+                           f"95% of known asteroids exceed at this seeing and brightness; probably a detector hit."))
+    elif streak.get("is_streak_like"):
+        items.append(_item("cosmic_ray_or_artifact", "Cosmic ray / sharp artifact (star width, C3/C6 scores)",
                            "inconclusive" if (alert.get("drb") or 0) >= 0.5 else "likely",
                            f"fwhm_ratio={fratio}, elong={elong} is outside the C5 point-like window "
                            f"(drb={alert.get('drb')}, rb={alert.get('rb')})."))
     else:
-        items.append(_item("cosmic_ray_or_artifact", "Cosmic ray / sharp artifact (C3/C6 scores)",
-                           "excluded", f"point-like: fwhm_ratio={fratio}, elong={elong}; "
+        items.append(_item("cosmic_ray_or_artifact", "Cosmic ray / sharp artifact (star width, C3/C6 scores)",
+                           "excluded" if b_min is not None else "inconclusive",
+                           f"point-like: bimage={alert.get('bimage')} px, fwhm_ratio={fratio}, elong={elong}; "
                                        f"drb={alert.get('drb')}, rb={alert.get('rb')}, nbad={alert.get('nbad')}."))
     edge_dist = _num_or_none(alert.get("mindtoedge"))
     items.append(_item("edge_or_defect", "Quadrant edge / defect",

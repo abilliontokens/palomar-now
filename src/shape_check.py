@@ -20,6 +20,8 @@ ROOT = Path(".")
 OUT = Path("results")
 WIDTH = ["candid", "pid", "fid", "magpsf", "aimage", "bimage", "fwhm", "rb"]
 FL = None
+_d = pd.read_csv(OUT / "train_pool_dense_exposures.csv", dtype={"night": str})
+DENSE = set(_d.loc[_d["n"] > 500, "night"])
 
 
 def one_night(night):
@@ -38,8 +40,10 @@ def one_night(night):
     geo = sat[sat["satellite_match"].eq(True) & (sat["sat_class"] == "GEO") & ~sat["candid"].isin(near)]["candid"]
     # train members among the cut survivors (the label files hold exactly the survivors)
     surv = df[df["candid"].isin(ast["candid"])].reset_index(drop=True)
-    tr = cuts.label_groups(surv.copy(), train_frame=df.loc[cuts._c1_mask(df).to_numpy()])
-    tr = tr.loc[tr["is_train"].to_numpy(bool), "candid"]
+    if night in DENSE:  # the train finder can need an hour there; these nights add no train members
+        surv = surv.iloc[:0]
+    tr = surv if surv.empty else cuts.label_groups(surv.copy(), train_frame=df.loc[cuts._c1_mask(df).to_numpy()])
+    tr = tr.loc[tr["is_train"].to_numpy(bool), "candid"] if len(tr) else []
     ref = pd.concat([w[w["candid"].isin(s)].assign(kind=k) for k, s in (("asteroid", a), ("geo", geo), ("train", tr))])
     return unexpl, ref
 
@@ -68,12 +72,12 @@ def cells(d):
             np.floor(d["magpsf"].clip(14, 21.5) / 0.25).astype(int))
 
 
-def threshold(ref, d):
+def threshold(ref, d, pct=0.05):
     f, s, m = cells(ref)
     g = ref["bimage"].groupby([f.rename("f"), s.rename("s"), m.rename("m")])
-    q = g.quantile(0.05)[g.size() >= 200]
+    q = g.quantile(pct)[g.size() >= 200]
     g2 = ref["bimage"].groupby([f.rename("f"), s.rename("s")])
-    q2 = g2.quantile(0.05)
+    q2 = g2.quantile(pct)
     by = {k: (x.index.get_level_values("m").to_numpy(), x.to_numpy()) for k, x in q.groupby(level=["f", "s"])}
     f, s, m = (x.to_numpy() for x in cells(d))
     codes, inv = np.unique(np.stack([f, s, m]), axis=1, return_inverse=True)
@@ -141,10 +145,69 @@ def test(n_boot):
     (OUT / "shape_main.json").write_text(json.dumps(out, indent=1))
 
 
+def followup(n_boot):
+    """Purity steps, other shadow regions and the asteroid selection control (docs/shape_check.md)."""
+    import run_robustness as rr
+    import run_shadow_test as rst
+    u = pd.read_parquet(OUT / "shape_main_unexplained.parquet")
+    r = pd.read_parquet(OUT / "shape_main_reference.parquet")
+    ast = r[(r["kind"] == "asteroid") & r["seeing_px"].notna() & r["bimage"].notna()]
+    v = pd.read_csv(OUT / "visual_check/key.csv").merge(pd.read_csv(OUT / "visual_check/classes.csv"), on="number")
+    v = v[v["kind"] == "unexplained"][["candid", "cls"]]
+    steps = (0.05, 0.10, 0.20, 0.30, 0.50)
+    for p in steps:
+        u[f"p{p}"] = u["bimage"] >= threshold(ast, u, p)
+    fl = pd.read_parquet(OUT / "main_shadow_flashes.parquet", columns=[
+        "candid", "pid", "ra", "dec", "jd", "fid", "sgscore1", "neargaia", "distpsnr1", "ssdistnr"])
+    fl = fl[fl["fid"].isin((1, 2))].merge(u[["candid"] + [f"p{p}" for p in steps]], on="candid", validate="1:1")
+    umbra = list(rr.REGION_NAMES)
+    dfs = [x.replace("umbra", "dfs") for x in umbra]
+    radii = ["umbra_8371", "umbra_16371", "umbra_26371"]
+    rr.REGION_NAMES = umbra + dfs + radii
+    nights = rst.select_primary_nights(ROOT, None, True)[0]
+    img = rr.Images(OUT / "coverage_main_shadow.parquet", nights, ROOT, [], fl["pid"].to_numpy(), None)
+    F = rst.prepare_flashes(fl, img.flash_images)
+    est = rr.NightEstimator(img.table, rst.ECL_STRATA)
+    seed = 20261222 + rr.CAL_SEED_OFFSET
+    rows = []
+
+    def add(name, x, regions, calibrated=True):
+        res = [est.run(x, g, n_boot, seed + i) for i, g in enumerate(regions)]
+        cal = rr.calibrate(res[0], res[1:]) if calibrated else None
+        row = rr.make_row(name, regions[0], "", real=res[0], cal=cal, n_flashes=len(x))
+        rows.append(row)
+        print({k: (round(row[k], 4) if isinstance(row[k], float) else row[k]) for k in (
+            "variant", "family", "n_flashes", "O", "E", "R", "ci_lo", "ci_hi", "sigma_sys", "z_calibrated",
+            "p_calibrated", "placebo_mean", "z_centred", "p_centred")}, flush=True)
+
+    for p in steps:
+        w = v[v["candid"].isin(u.loc[u[f"p{p}"], "candid"])]["cls"].value_counts().to_dict()
+        print("step", p, "eye classes of the passing sample:", w, flush=True)
+        add(f"p{p:.2f}", F[F[f"p{p}"]], umbra)
+    add("p0.05", F[F["p0.05"]], dfs)
+    for g in radii:
+        add("p0.05", F[F["p0.05"]], [g], False)
+    pd.DataFrame(rows).to_csv(OUT / "shape_main_followup.csv", index=False)
+    # selection control: same nights, asteroids on images inside against outside the umbra
+    cov = pd.read_parquet(OUT / "coverage_main_shadow.parquet", columns=["pid", "frac_umbra_42164"]).drop_duplicates("pid")
+    a = ast[ast["fid"].isin((1, 2))].assign(ok=lambda d: d["bimage"] >= threshold(ast, d)).merge(cov, on="pid")
+    a["inside"] = np.where(a["frac_umbra_42164"] > 0.99, 1, np.where(a["frac_umbra_42164"] == 0, 0, -1))
+    g = a[a["inside"] >= 0].groupby(["night", "inside"])["ok"].agg(["sum", "size"]).unstack(fill_value=0)
+    g = g[(g[("size", 0)] > 0) & (g[("size", 1)] > 0)]
+    o = g[("sum", 1)].to_numpy(float)
+    e = (g[("size", 1)] * g[("sum", 0)] / g[("size", 0)]).to_numpy(float)
+    idx = np.random.default_rng(1).integers(0, len(g), (10_000, len(g)))
+    b = o[idx].sum(1) / e[idx].sum(1)
+    ctl = {"nights": int(len(g)), "asteroids_inside": int(g[("size", 1)].sum()), "ratio": float(o.sum() / e.sum()),
+           "lo": float(np.percentile(b, 2.5)), "hi": float(np.percentile(b, 97.5))}
+    print("asteroid pass rate inside / outside:", ctl, flush=True)
+    (OUT / "shape_main_selection.json").write_text(json.dumps(ctl, indent=1))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=("measure", "test"))
+    ap.add_argument("step", choices=("measure", "test", "followup"))
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--n-boot", type=int, default=10_000)
     a = ap.parse_args()
-    measure(a.workers) if a.step == "measure" else test(a.n_boot)
+    measure(a.workers) if a.step == "measure" else {"test": test, "followup": followup}[a.step](a.n_boot)
