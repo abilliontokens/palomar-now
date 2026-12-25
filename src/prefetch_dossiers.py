@@ -26,7 +26,7 @@ ap.add_argument("--root", default=".")
 ap.add_argument("--ranking", default="results/candidates/q3_ranking.csv")
 ap.add_argument("--flashes", default="results/main_shadow_flashes.parquet")
 ap.add_argument("--cache-dir", default="data/dossier_cache")
-ap.add_argument("--services", default="gaia,skybot,mpchecker,tns,objects,cutouts,legacy")
+ap.add_argument("--services", default="gaia,skybot,mpchecker,tns,objects,science,template,difference,legacy")
 ap.add_argument("--passes", type=int, default=3)
 args = ap.parse_args()
 root = Path(args.root)
@@ -46,12 +46,6 @@ def load_candidates() -> list[dict]:
         alerts.update({r["candid"]: r for r in t.to_pylist()})
     return [{"candid": int(c), "night": n, "alert": alerts[c], "jd_mid": float(jd_mid[c])}
             for c, n in zip(rank["candid"], rank["night"])]
-
-
-def cutouts(client, cand):
-    # Fink is skipped: it had no cutout for any of these one-off alerts.
-    kinds = [D.irsa_cutout(client, cand, k) for k in D.CUTOUT_KINDS]
-    return all(k is not None for k in kinds)
 
 
 def legacy(client, cand):
@@ -123,6 +117,66 @@ def run_tns(cands: list[dict]):
     print(f"{time.strftime('%F %T')} tns: DONE after {n} cones", flush=True)
 
 
+def run_skybot(cands: list[dict]):
+    """SkyBoT once per exposure: flashes of one exposure share the epoch, so one cone around
+    them answers for all. Each candidate's objects within 60 arcsec are stored as the reply to
+    its own query (dossier.skybot_cone). Exposures run in rank order."""
+    import requests
+
+    cache = D.DiskCache(Path(args.cache_dir))
+    session = requests.Session()
+    session.headers.update({"User-Agent": D.UA})
+
+    def ident(s):
+        return D.HttpClient.identity("skybot", "GET", D.SKYBOT_URL, {
+            "-ep": float(s["jd_mid"]), "-ra": s["ra"], "-dec": s["dec"], "-rd": 60.0 / 3600.0, "-mime": "json",
+            "-output": "basic", "-loc": "675", "-filter": "120"})
+
+    groups: dict = {}
+    for s in map(D.candidate_summary, cands):
+        if cache.get("skybot", ident(s))[0] is None:
+            groups.setdefault(round(s["jd_mid"], 6), []).append(s)
+    todo, t0 = list(groups.values()), time.time()
+    for p in range(1, args.passes + 1):
+        failed = []
+        for i, g in enumerate(todo):
+            ra, dec = (np.array([s[k] for s in g], dtype=float) for k in ("ra", "dec"))
+            v = np.column_stack([np.cos(np.radians(dec)) * np.cos(np.radians(ra)),
+                                 np.cos(np.radians(dec)) * np.sin(np.radians(ra)), np.sin(np.radians(dec))]).mean(axis=0)
+            ra0, dec0 = np.degrees(np.arctan2(v[1], v[0])) % 360, np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1])))
+            radius = float(D.angular_sep_arcsec(ra, dec, ra0, dec0).max()) / 3600 + 65.0 / 3600
+            time.sleep(1)
+            try:
+                r = session.get(D.SKYBOT_URL, timeout=600, params={
+                    "-ep": float(g[0]["jd_mid"]), "-ra": ra0, "-dec": dec0, "-rd": radius, "-mime": "json",
+                    "-output": "basic", "-loc": "675", "-filter": "120"})
+                r.raise_for_status()
+                objs = r.json() if r.text.strip() else []  # HTTP 204: no object in the cone
+                if not isinstance(objs, list):
+                    raise ValueError(str(objs)[:120])
+            except (requests.RequestException, ValueError) as exc:
+                failed.append(g)
+                print(f"skybot: exposure of {g[0]['candid']}: {exc!r}"[:220], flush=True)
+                time.sleep(20)
+                continue
+            if objs:
+                c = SkyCoord([f"{o['RA (hms)']} {o['DEC (dms)']}" for o in objs], unit=("hourangle", "deg"))
+            for s, a, d in zip(g, ra, dec):
+                sep = D.angular_sep_arcsec(c.ra.deg, c.dec.deg, a, d) if objs else np.zeros(0)
+                rows = [{**objs[j], "d (arcsec)": round(float(sep[j]), 3)} for j in np.flatnonzero(sep <= 60.0)]
+                cache.put("skybot", ident(s), D.json.dumps(rows).encode(), {
+                    "service": "skybot", "url": D.SKYBOT_URL, "status": 200,
+                    "fetched_at": time.strftime("%FT%T+00:00", time.gmtime()),
+                    "cone": {"ra": ra0, "dec": dec0, "radius_deg": radius, "objects": len(objs)}})
+            if i % 25 == 0:
+                print(f"{time.strftime('%F %T')} skybot: pass {p} exposure {i + 1}/{len(todo)}, failed {len(failed)}, "
+                      f"last {radius:.2f} deg {len(objs)} objects, {(time.time() - t0) / (i + 1):.0f} s/exposure", flush=True)
+        todo = failed
+        if not todo:
+            break
+    print(f"{time.strftime('%F %T')} skybot: DONE, {sum(map(len, todo))} candidates missing", flush=True)
+
+
 OBJECTS_TABLE = "ztf_objects_dr24"
 OBJECTS_BATCH = 200
 
@@ -176,9 +230,9 @@ def run_objects(cands: list[dict]):
 
 
 CHECKS = {
-    "skybot": lambda c, x: D.skybot_cone(c, x)["ok"],
     "mpchecker": lambda c, x: D.mpchecker(c, x)["ok"],
-    "cutouts": cutouts,
+    # Cutouts come from IRSA only: Fink had none for these one-off alerts.
+    **{k: (lambda c, x, k=k: D.irsa_cutout(c, x, k) is not None) for k in D.CUTOUT_KINDS},
     "legacy": legacy,
 }
 
@@ -223,7 +277,7 @@ def run(service: str, cands: list[dict]):
 
 cands = load_candidates()
 print(f"{len(cands)} candidates", flush=True)
-threads = [threading.Thread(target={"tns": run_tns, "objects": run_objects}[s], args=(cands,), name=s) if s in ("tns", "objects") else
+threads = [threading.Thread(target={"tns": run_tns, "objects": run_objects, "skybot": run_skybot}[s], args=(cands,), name=s) if s in ("tns", "objects", "skybot") else
            threading.Thread(target=run, args=(s, cands), name=s) for s in args.services.split(",")]
 for t in threads:
     t.start()
