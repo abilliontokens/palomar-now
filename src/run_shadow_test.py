@@ -117,7 +117,8 @@ def select_primary_nights(root: Path, nights_arg, open_main: bool):
             p.name for p in alerts.glob("*")
             if p.is_dir() and (p / "done.json").exists()
         )
-        nights = all_nights if open_main else [n for n in all_nights if blind.is_tuning(n)]
+        # main sample = every night that is not a tuning night (preregistration section 3)
+        nights = [n for n in all_nights if blind.is_tuning(n) != bool(open_main)]
     for n in nights:
         if not blind.is_tuning(n) and not open_main:
             raise SystemExit(
@@ -639,10 +640,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="repo root containing data/")
     ap.add_argument("--nights", nargs="*", default=None,
-                    help="nights to process (default: all primary tuning nights)")
+                    help="nights to process (default: the tuning nights, or with --open-main the main-sample nights)")
     ap.add_argument("--tag", default="tuning_shadow", help="output tag -> results/<tag>_*.{csv,json}")
     ap.add_argument("--open-main", action="store_true",
-                    help="allow main-sample nights (only after the preregistration freeze amendment)")
+                    help="run on the main sample instead of the tuning nights (only after the freeze amendment)")
     ap.add_argument("--n-boot", type=int, default=10_000)
     ap.add_argument("--seed", type=int, default=20261222)
     ap.add_argument("--coverage-cache", default=None, help="parquet cache for image coverage")

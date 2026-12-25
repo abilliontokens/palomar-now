@@ -167,14 +167,13 @@ def build_variants(years: list[int]) -> list[Variant]:
 # ---------------------------------------------------------------------------
 
 def select_truncated(root: Path, nights_arg, open_main: bool) -> list[str]:
-    """Truncated nights eligible under the blind rule (tuning only unless open_main)."""
+    """Truncated nights of the sample (tuning, or main with open_main)."""
     alerts = root / "data" / "alerts"
     if nights_arg:
         nights = sorted(nights_arg)
     else:
         nights = sorted(p.name for p in alerts.glob("*") if p.is_dir() and (p / "done.json").exists())
-        if not open_main:
-            nights = [n for n in nights if blind.is_tuning(n)]
+        nights = [n for n in nights if blind.is_tuning(n) != bool(open_main)]
     out = []
     for n in nights:
         if not blind.is_tuning(n) and not open_main:
