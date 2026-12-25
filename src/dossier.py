@@ -455,8 +455,9 @@ def allowed_nights(root: Path, open_main: bool, nights=None) -> list[str]:
     return out
 
 
-def _frame_sep(frame: pd.DataFrame, ra: float, dec: float) -> np.ndarray:
-    return angular_sep_arcsec(frame["ra"].to_numpy(float), frame["dec"].to_numpy(float), ra, dec)
+def _unit_xyz(ra, dec) -> np.ndarray:
+    r, d = np.radians(np.asarray(ra, float)), np.radians(np.asarray(dec, float))
+    return np.column_stack([np.cos(d) * np.cos(r), np.cos(d) * np.sin(r), np.sin(d)])
 
 
 def scan_neighbours(root: Path, targets: pd.DataFrame, nights, radius_arcsec: float = NEIGHBOUR_RADIUS_AS) -> pd.DataFrame:
@@ -471,6 +472,7 @@ def scan_neighbours(root: Path, targets: pd.DataFrame, nights, radius_arcsec: fl
     own row; ``source`` says which kept table(s) held the row.
     """
     import pyarrow.parquet as pq
+    from scipy.spatial import cKDTree
 
     targets = targets[["candid", "ra", "dec"]].copy()
     targets["ra"] = pd.to_numeric(targets["ra"], errors="coerce")
@@ -483,6 +485,8 @@ def scan_neighbours(root: Path, targets: pd.DataFrame, nights, radius_arcsec: fl
     t_ra = targets["ra"].to_numpy(float)
     t_dec = targets["dec"].to_numpy(float)
     t_cand = targets["candid"].to_numpy()
+    t_tree = cKDTree(_unit_xyz(t_ra, t_dec))
+    chord = 2.0 * np.sin(np.radians((radius_arcsec + 0.01) / 3600.0) / 2.0)
     hits: dict[tuple, dict] = {}
     for night in nights:
         night = str(night)
@@ -497,17 +501,20 @@ def scan_neighbours(root: Path, targets: pd.DataFrame, nights, radius_arcsec: fl
             if len(frame) == 0:
                 continue
             cand = pd.to_numeric(frame["candid"], errors="coerce").to_numpy(dtype=np.int64) if "candid" in frame.columns else np.full(len(frame), -1, dtype=np.int64)
-            sep = np.full((len(frame), len(targets)), np.nan)
-            for j in range(len(targets)):
-                sep[:, j] = _frame_sep(frame, t_ra[j], t_dec[j])
-            fi, ti = np.where(sep <= radius_arcsec)
-            for b, a in zip(fi.tolist(), ti.tolist()):
+            pos = frame[["ra", "dec"]].to_numpy(float)
+            ok = np.flatnonzero(np.isfinite(pos).all(axis=1))
+            near = t_tree.query_ball_point(_unit_xyz(pos[ok, 0], pos[ok, 1]), chord)
+            pairs = [(int(ok[i]), a) for i, hit in enumerate(near) for a in hit]
+            for b, a in pairs:
+                sep_ba = float(angular_sep_arcsec(pos[b, 0], pos[b, 1], t_ra[a], t_dec[a]))
+                if sep_ba > radius_arcsec:
+                    continue
                 if int(cand[b]) == int(t_cand[a]):
                     continue
                 key = (int(t_cand[a]), int(cand[b]))
                 row = {c: (frame[c].iloc[b] if c in frame.columns else None) for c in NEIGHBOUR_COLUMNS}
                 row.update({"target_candid": key[0], "night": night, "source": source,
-                            "sep_arcsec": float(sep[b, a])})
+                            "sep_arcsec": sep_ba})
                 if key in hits:
                     prev = hits[key]
                     if source not in prev["source"].split("+"):
@@ -1568,7 +1575,7 @@ def build_checklist(ev: dict) -> list[dict]:
 
     def _solar_note(name, r):
         if not r.get("ok"):
-            return f"{name} FAILED ({r.get('error', 'not run')})"
+            return f"{name} no answer ({r.get('error', 'not run')})"
         near = r.get("nearest_sep_arcsec")
         return f"{name}: " + ("no object returned" if near is None else f"nearest {near:.1f} arcsec")
 
@@ -1584,7 +1591,7 @@ def build_checklist(ev: dict) -> list[dict]:
         items.append(_item("solar_system_catalogue", "Known Solar System object (SkyBoT/MPChecker)",
                            "not_checked", note))
     items.append(_item("neocp_unconfirmed", "Unconfirmed object (MPC NEOCP list)",
-                       "not_checked" if not neo.get("checked") else ("inconclusive" if neo.get("objects_within_1deg") else "excluded"),
+                       "not_checked" if not (neo.get("checked") and neo.get("ok")) else ("inconclusive" if neo.get("objects_within_1deg") else "excluded"),
                        neo.get("note") or (f"{len(neo.get('objects_within_1deg', []))} listed candidate(s) within 1 deg."
                                             if neo.get("objects_within_1deg") else "no NEOCP candidate within 1 deg.")))
     lab = str(mov.get("label") or "")
@@ -1625,8 +1632,9 @@ def build_checklist(ev: dict) -> list[dict]:
     if n_train and int(n_train) >= SAME_EXPOSURE_TRAIN_MIN:
         items.append(_item("same_exposure_glint_train", "Glint train in the same exposure (>=3 unexplained, great circle 5 arcsec)",
                            "pattern", f"{n_train} unexplained flashes in this exposure lie on one great circle "
-                                      f"within 5 arcsec (tracklet {train.get('tracklet_id')}). A confirmed glint train; in the "
-                                      "shadow it would be Tier 2, not explained away."))
+                                      f"within 5 arcsec (tracklet {train.get('tracklet_id')}). The preregistered Tier-2 rule. "
+                                      "Three points often line up by chance in a crowded exposure, so this alone is not "
+                                      "evidence of a real train."))
     elif train.get("exposures_checked") is not None:
         items.append(_item("same_exposure_glint_train", "Glint train in the same exposure (>=3 unexplained, great circle 5 arcsec)",
                            "excluded", "this flash is in no >=3-point same-exposure great-circle group of unexplained flashes."))
@@ -2030,7 +2038,8 @@ def render_markdown(ev: dict, runtime_s: float | None = None) -> str:
              "excludes the batch neighbour scan and Gaia prefetch)")
     L.append(f"- git revision: {ev.get('git_revision')}  (code version at dossier build)")
     L.append("- Tier definitions: plan section 7. Tier 3 requires independent confirmation and is never automatic.")
-    return "\n".join(L) + "\n"
+    # Readable numbers: at most 4 decimals, except Julian dates and coordinates in links.
+    return re.sub(r"(?<![\w.=])-?\d{1,6}\.\d{5,}\b", lambda m: f"{float(m.group()):.4f}", "\n".join(L) + "\n")
 
 
 def _json_evidence(ev: dict, runtime_s: float) -> dict:

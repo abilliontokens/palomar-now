@@ -28,6 +28,7 @@ ap.add_argument("--flashes", default="results/main_shadow_flashes.parquet")
 ap.add_argument("--cache-dir", default="data/dossier_cache")
 ap.add_argument("--services", default="gaia,skybot,mpchecker,tns,objects,science,template,difference,legacy")
 ap.add_argument("--passes", type=int, default=3)
+ap.add_argument("--only", default=None, help="CSV with a candid column: restrict to these candidates")
 args = ap.parse_args()
 root = Path(args.root)
 
@@ -35,6 +36,8 @@ root = Path(args.root)
 def load_candidates() -> list[dict]:
     """The parts of dossier.load_candidate the remote checks use, in rank order."""
     rank = pd.read_csv(args.ranking, dtype={"night": str})
+    if args.only:
+        rank = rank[rank["candid"].isin(pd.read_csv(args.only)["candid"])]
     want = set(rank["candid"])
     flash = pd.read_parquet(args.flashes, columns=["candid", "jd_mid"])
     jd_mid = flash[flash["candid"].isin(want)].set_index("candid")["jd_mid"].to_dict()
@@ -230,6 +233,8 @@ def run_objects(cands: list[dict]):
 
 
 CHECKS = {
+    # One narrow query per candidate: faster than the per-exposure cones when few are needed.
+    "skybot_each": lambda c, x: D.skybot_cone(c, x)["ok"],
     "mpchecker": lambda c, x: D.mpchecker(c, x)["ok"],
     # Cutouts come from IRSA only: Fink had none for these one-off alerts.
     **{k: (lambda c, x, k=k: D.irsa_cutout(c, x, k) is not None) for k in D.CUTOUT_KINDS},
