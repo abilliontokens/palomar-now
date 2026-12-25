@@ -1493,6 +1493,19 @@ def _num_or_none(value):
     return v if np.isfinite(v) else None
 
 
+def _is_own_tns_report(obj: dict, jd) -> bool:
+    """True when an unclassified TNS entry was discovered at this flash's own exposure time."""
+    from astropy.time import Time
+
+    when = obj.get("Discovery Date (UT)")
+    if jd is None or not when or str(obj.get("Obj. Type") or "").strip():
+        return False
+    try:
+        return abs(Time(str(when), scale="utc").jd - float(jd)) < 2.0 / 1440.0
+    except ValueError:
+        return False
+
+
 def build_checklist(ev: dict) -> list[dict]:
     """Each item: key/label/status/evidence/remedy. Status vocabulary:
     explains (checked, this is the cause), likely (checked, probably the
@@ -1683,7 +1696,12 @@ def build_checklist(ev: dict) -> list[dict]:
                            "inconclusive" if close_moon else "excluded",
                            f"Moon sep {sep_moon:.1f} deg, illumination {illum:.2f}."
                            + (" Close and bright: check the sky background on the cutout." if close_moon else "")))
-    if tns.get("ok") and tns.get("objects"):
+    tns_other = [o for o in tns.get("objects") or [] if not _is_own_tns_report(o, s.get("jd"))]
+    if tns.get("ok") and tns.get("objects") and not tns_other:
+        items.append(_item("tns_match", "Known transient (TNS within 5 arcsec)",
+                           "inconclusive", f"{', '.join(str(o.get('Name')) for o in tns['objects'])}: an unclassified "
+                                           "TNS report of this same detection, which explains nothing."))
+    elif tns.get("ok") and tns.get("objects"):
         items.append(_item("tns_match", "Known transient (TNS within 5 arcsec)",
                            "explains", f"{tns.get('n_objects', len(tns['objects']))} TNS entr(ies) within 5 arcsec "
                                        f"({tns.get('route')})."))

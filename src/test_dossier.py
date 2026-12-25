@@ -340,3 +340,12 @@ def test_flash_table_columns():
     for col in ("candid", "night", "band", "group", "dfs_margin_deg", "in_dfs_42164"):
         assert col in out.columns
     assert out.iloc[0]["night"] == "20191119" and out.iloc[0]["band"] == "g"
+
+
+def test_tns_report_of_the_same_detection_is_not_an_explanation():
+    jd = 2459307.867  # 2021-04-03 08:48:28.8 UT
+    own = {"Name": "AT 2021izs", "Obj. Type": "", "Discovery Date (UT)": "2021-04-03 08:48:28.800"}
+    assert dossier._is_own_tns_report(own, jd)
+    assert not dossier._is_own_tns_report({**own, "Obj. Type": "SN Ia"}, jd)
+    assert not dossier._is_own_tns_report({**own, "Discovery Date (UT)": "2021-03-08 05:56:10.176"}, jd)
+    assert not dossier._is_own_tns_report({"Name": "AT x"}, jd)
