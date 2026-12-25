@@ -15,3 +15,4 @@ video/narration.wav
 # the dossiers (about 1 GB) are published as an archive, not in git
 results/candidates/[0-9]*/
 results/visual_check/sheet_*.png
+release/

@@ -93,3 +93,33 @@ within 12 deg of the equator ("equinox") against the rest ("solstice").
 Prediction if ordinary geosynchronous satellites cause the deficit: it sits in the equinox nights, and the
 solstice value lies closer to the placebo mean. A population on orbits of every inclination would show the
 same deficit in both.
+
+## Results of the two tests (2026-12-25)
+
+**A. Tuning nights** (`results/shape_tuning_confirm.csv`). The prediction holds.
+
+| tuning-night sample | flashes | O | E | R | 95% interval | z against 1 | z against the placebo mean |
+|---|---|---|---|---|---|---|---|
+| star-like, 50th percentile (the prediction) | 25,863 | 153 | 216.4 | 0.707 | 0.443 to 0.993 | -2.09 | -2.58 |
+| star-like, 5th percentile | 84,783 | 340 | 443.8 | 0.766 | 0.594 to 0.942 | -2.62 | -3.26 |
+| too sharp | 162,381 | 973 | 940.5 | 1.035 | 0.871 to 1.209 | +0.29 | -0.29 |
+| all unexplained (known before) | 247,164 | 1,313 | 1,384.2 | 0.949 | 0.815 to 1.087 | -0.44 | -1.20 |
+
+**B. Season** (`results/shape_main_season.csv`). The direction is as predicted, the split is not clean.
+
+| main nights | R, 5th percentile | R, 50th percentile | R, too sharp |
+|---|---|---|---|
+| equinox (708 nights) | 0.715 [0.639, 0.795] | 0.667 [0.572, 0.762] | 1.180 [1.068, 1.297] |
+| solstice (1,303 nights) | 0.906 [0.803, 1.000] | 0.785 [0.649, 0.907] | 1.040 [0.987, 1.099] |
+
+The deficit is deeper at the equinoxes, but at the 50th percentile the seasons differ by only 1.4 bootstrap
+sigma and the solstice value stays below 1. Geosynchronous satellites are a likely part of the cause, not
+shown to be all of it.
+
+## What can be said
+
+- The preregistered result stands: no significant deficit in the full unexplained sample.
+- That sample is mostly detector hits, so this null says little about real flashes.
+- The star-like flashes avoid the shadow by 15 to 25%, on the main nights and on the separate tuning nights.
+- Unlisted satellites explain this without anything new. Nothing here points to another source.
+- A claim needs a new preregistration and nights after 2026-10-25.

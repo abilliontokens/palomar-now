@@ -92,6 +92,33 @@ def s13_main(fig, ph):
     ax.text(0.6, 0.6, f"Tuning nights, for comparison: R = {V('tuning_primary_R')} [{V('tuning_primary_lo')}, {V('tuning_primary_hi')}]", color=DIM, fontsize=17)
 
 
+def s17_starlike(fig, ph):
+    ax = full_ax(fig)
+    title(ax, "Most of these flashes are not light")
+    subtitle(ax, "Exploratory: found after the main result")
+    card(ax, 0.6, 1.9, 6.0, 4.6)
+    ax.text(0.95, 6.15, "Sharper than a star image", color=ORANGE, fontsize=22, fontweight="bold", va="top")
+    ax.text(0.95, 5.45, f"unexplained flashes: {V('eye_sharp')}\nknown asteroids: {V('eye_sharp_ast')}", color=FG, fontsize=21, va="top", linespacing=1.6)
+    ax.text(0.95, 4.0, "Probably cosmic rays hitting the detector.", color=DIM, fontsize=17, va="top")
+    if ph > 0.35:
+        ax.text(0.95, 3.3, f"As wide as a star image: {V('starlike_share')}\n({V('starlike_ast')} of known asteroids pass)", color=GREEN, fontsize=19, va="top", linespacing=1.5)
+    X = _forest_ax(ax, 9.6, 1.9, 5.8, 4.4)
+    rows = [("too sharp", "sharp_R", "sharp_tun", DIM), ("star-like, loose", "starlike_R5", "starlike_tun5", GREEN),
+            ("star-like, strict", "starlike_R50", "starlike_tun50", GREEN)]
+    for i, (name, main, tun, colour) in enumerate(rows):
+        y = 5.5 - 1.4 * i
+        ax.text(9.45, y, name, color=FG, fontsize=18, ha="right", va="center")
+        if ph > 0.45 + 0.1 * i:
+            ax.scatter([X(num(main))], [y], s=240, c=colour, zorder=4, edgecolors="white")
+            ax.text(X(num(main)), y + 0.3, V(main), color=FG, fontsize=17, ha="center")
+        if ph > 0.72:
+            ax.scatter([X(num(tun))], [y - 0.38], s=130, facecolors="none", edgecolors=colour, linewidths=2.5, zorder=4)
+            ax.text(X(num(tun)) - 0.25, y - 0.38, V(tun), color=DIM, fontsize=15, ha="right", va="center")
+    ax.text(9.6, 1.5, "filled: main nights     open: tuning nights     R = observed / expected", color=DIM, fontsize=15)
+    if ph > 0.85:
+        ax.text(0.6, 0.85, "A lead, not a proof. Likely cause: glints from satellites outside our catalogues.", color=FG, fontsize=20)
+
+
 def s16_lines(fig, ph):
     ax = full_ax(fig)
     title(ax, "What was left in the darkest shadow")

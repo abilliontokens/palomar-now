@@ -27,7 +27,7 @@ def s04_why_ztf(fig, ph):
     title(ax, "Why re-run it on ZTF?")
     subtitle(ax, "Same telescope and site — digital camera — known answers")
     rows = [
-        ("No emulsion", "Defects cannot occur on a CCD."),
+        ("No emulsion", "A digital camera, with false flashes of its own."),
         ("Glints are real and known", f"{V('karpov_events')} glint events from {V('karpov_sats')} satellites;\n{V('karpov_single_sat_frac')} of isolated singles are satellite-related."),
         ("Catalogues exist", "Space-Track says where tracked objects were."),
         ("Pointings are recorded", "The expected in-shadow count can be computed\nfrom where the telescope actually looked."),

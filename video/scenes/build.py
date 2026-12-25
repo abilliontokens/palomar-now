@@ -36,7 +36,7 @@ REGISTRY = {
     "S08": ("scene_data", "s08_data"), "S09": ("scene_data", "s09_cutflow"),
     "S10": ("scene_data", "s10_families"),
     "S11": ("scene_results", "s11_controls"), "S12": ("scene_results", "s12_poss1"),
-    "S13": ("scene_results", "s13_main"), "S16": ("scene_results", "s16_lines"), "S14": ("scene_results", "s14_limitations"),
+    "S13": ("scene_results", "s13_main"), "S16": ("scene_results", "s16_lines"), "S17": ("scene_results", "s17_starlike"), "S14": ("scene_results", "s14_limitations"),
 }
 
 VALUES = json.loads((VIDEO / "values.json").read_text(encoding="utf-8"))["values"]
