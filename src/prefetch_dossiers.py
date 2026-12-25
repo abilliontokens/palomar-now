@@ -7,6 +7,7 @@ retried in up to --passes passes. Progress: logs/prefetch.console, one line per 
 ten minutes.
 """
 import argparse
+import csv
 import sys
 import threading
 import time
@@ -15,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+from astropy.coordinates import SkyCoord
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dossier as D  # noqa: E402
@@ -47,8 +49,8 @@ def load_candidates() -> list[dict]:
 
 
 def cutouts(client, cand):
-    kinds = [D.fink_cutout(client, cand["alert"].get("objectId"), k, cand["candid"])
-             or D.irsa_cutout(client, cand, k) for k in D.CUTOUT_KINDS]
+    # Fink is skipped: it had no cutout for any of these one-off alerts.
+    kinds = [D.irsa_cutout(client, cand, k) for k in D.CUTOUT_KINDS]
     return all(k is not None for k in kinds)
 
 
@@ -57,10 +59,73 @@ def legacy(client, cand):
     return True
 
 
+TNS_CONE_DEG = 2.0
+TNS_PAGE = 500
+
+
+def tns_params(s: dict) -> dict:
+    """The query dossier.tns_search makes for one candidate (its cache identity)."""
+    return {"ra": s["ra"], "decl": s["dec"], "radius": 5.0, "coords_unit": "arcsec", "format": "csv"}
+
+
+def run_tns(cands: list[dict]):
+    """TNS public search allows two cone searches a minute, so one wide cone serves every
+    candidate inside it; each candidate's rows within 5 arcsec are stored as the reply to its
+    own 5 arcsec query. A cone that fills a page is split."""
+    import requests
+
+    cache = D.DiskCache(Path(args.cache_dir))
+    summ = [D.candidate_summary(c) for c in cands]
+    ident = [D.HttpClient.identity("tns_public", "GET", D.TNS_SEARCH_URL, tns_params(s)) for s in summ]
+    left = np.array([cache.get("tns_public", i)[0] is None for i in ident])
+    ra, dec = (np.array([s[k] for s in summ], dtype=float) for k in ("ra", "dec"))
+    session = requests.Session()
+    session.headers.update({"User-Agent": D.UA})
+    n = 0
+    radius = TNS_CONE_DEG
+    while left.any():
+        i = np.flatnonzero(left)[0]
+        time.sleep(31)
+        try:
+            r = session.get(D.TNS_SEARCH_URL, timeout=180, params={
+                "ra": ra[i], "decl": dec[i], "radius": radius * 3600 + 5, "coords_unit": "arcsec",
+                "format": "csv", "num_page": TNS_PAGE})
+        except requests.RequestException as exc:
+            print(f"tns: {exc!r}", flush=True)
+            continue
+        lines = [ln for ln in r.text.splitlines() if ln.strip()]
+        if r.status_code != 200 or not lines or not lines[0].lstrip().startswith('"ID"'):
+            wait = int(r.headers.get("x-cone-rate-limit-reset", 120)) + 5
+            print(f"tns: HTTP {r.status_code}, waiting {wait} s", flush=True)
+            time.sleep(wait)
+            continue
+        if len(lines) - 1 >= TNS_PAGE:
+            radius /= 2
+            continue
+        head = next(csv.reader(lines[:1]))
+        rows = list(csv.reader(lines[1:]))
+        inside = np.flatnonzero(left & (D.angular_sep_arcsec(ra, dec, ra[i], dec[i]) <= radius * 3600))
+        if rows:
+            c = SkyCoord([f"{x[head.index('RA')]} {x[head.index('DEC')]}" for x in rows], unit=("hourangle", "deg"))
+        meta = {"service": "tns_public", "url": D.TNS_SEARCH_URL, "status": 200,
+                "fetched_at": time.strftime("%FT%T+00:00", time.gmtime()),
+                "cone": {"ra": ra[i], "dec": dec[i], "radius_deg": radius, "rows": len(rows)}}
+        for k in inside:
+            near = np.flatnonzero(D.angular_sep_arcsec(c.ra.deg, c.dec.deg, ra[k], dec[k]) <= 5.0) if rows else []
+            body = "\n".join([lines[0], *(lines[1 + j] for j in near)]) + "\n"
+            cache.put("tns_public", ident[k], body.encode(), {**meta, "bytes": len(body)})
+        left[inside] = False
+        radius = TNS_CONE_DEG
+        n += 1
+        if n % 20 == 1:
+            print(f"{time.strftime('%F %T')} tns: {n} cones, {int(left.sum())} candidates left "
+                  f"(last cone {len(rows)} objects, {len(inside)} candidates)", flush=True)
+    print(f"{time.strftime('%F %T')} tns: DONE after {n} cones", flush=True)
+
+
 CHECKS = {
     "skybot": lambda c, x: D.skybot_cone(c, x)["ok"],
     "mpchecker": lambda c, x: D.mpchecker(c, x)["ok"],
-    "tns": lambda c, x: D.tns_search(c, x)["ok"],
     "lightcurve": lambda c, x: D.irsa_lightcurve(c, x)["ok"],
     "cutouts": cutouts,
     "legacy": legacy,
@@ -107,7 +172,8 @@ def run(service: str, cands: list[dict]):
 
 cands = load_candidates()
 print(f"{len(cands)} candidates", flush=True)
-threads = [threading.Thread(target=run, args=(s, cands), name=s) for s in args.services.split(",")]
+threads = [threading.Thread(target=run_tns, args=(cands,), name=s) if s == "tns" else
+           threading.Thread(target=run, args=(s, cands), name=s) for s in args.services.split(",")]
 for t in threads:
     t.start()
 for t in threads:
