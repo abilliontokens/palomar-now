@@ -198,18 +198,26 @@ def find_tracklets(
         sin_idx = np.abs(sindists) < circ_tol
         good_idx = norm_idx[:, np.newaxis] & sin_idx
         nps = np.einsum("uv->u", good_idx.astype(np.int8), optimize=True)
-        cidxs += list(sin_idx[nps >= min_points])
+        good = nps >= min_points
+        if good.any():
+            cidxs.append(np.packbits(sin_idx[good], axis=1))
 
     if len(cidxs) == 0:
         return labels
 
-    uniq = np.unique(cidxs, axis=0)
-    # Sort by decreasing tracklet-candidate length (Fink's exact expression).
-    order = np.argsort([-np.sum(_) for _ in uniq])
+    # Unique candidate masks in lexicographic order. Packed bits (first point = highest bit)
+    # compared bytewise give the order of np.unique(masks, axis=0) at 1/8 of the memory;
+    # the densest exposures (N > 4,000) have millions of candidates.
+    packed = np.concatenate(cidxs)
+    del cidxs
+    packed = np.unique(packed.view(f"V{packed.shape[1]}").ravel()).view(np.uint8).reshape(-1, packed.shape[1])
+    # Sort by decreasing tracklet-candidate length (same keys as Fink's expression).
+    order = np.argsort(-np.bitwise_count(packed).sum(axis=1, dtype=np.int64))
 
     used = np.zeros(n, dtype=bool)
     index_tracklet = 0
-    for cidx in uniq[order]:
+    for k in order:
+        cidx = np.unpackbits(packed[k], count=n).astype(bool)
         # Reject tracklets mostly superseded by longer ones already claimed.
         if np.sum(cidx[~used]) < min_points:
             continue
