@@ -52,8 +52,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -260,36 +262,20 @@ def flash_table(prepared: pd.DataFrame) -> pd.DataFrame:
     ``data/alerts/<night>``); ``night_stat`` is the image's UTC mid-exposure
     date used as the statistic's night stratum. ``in_<region>`` flags cover
     every shadow region and placebo of the calibration; ``dfs_margin_deg`` is
-    the geocentric angle inside the umbra edge (DFS: >= 2). ``mover_*`` come
-    from movers.label_movers.
+    the geocentric angle inside the umbra edge (DFS: >= 2). Mover labels are
+    not computed here (too slow on dense nights); the dossier stage adds them
+    for the flashes it ranks.
     """
     out = prepared.copy()
     out["night_stat"] = out["night"]
     out["night"] = out["night_tarball"] if "night_tarball" in out.columns else out["night"].astype(str)
     out["band"] = out["fid"].map(FLASH_BAND).fillna("?")
     region_cols = [f"in_{r}" for r in FLASH_REGIONS]
-    mover_cols = [c for c in out.columns if c.startswith("mover_")]
     label_cols = [c for c in ("sat_class", "satellite_match", "asteroid_now", "asteroid_alert", "is_train",
                               "ssdistnr", "distpsnr1", "sgscore1", "neargaia", "ecl_band", "gal_band", "maglimit")
                   if c in out.columns]
-    cols = [c for c in FLASH_ID_COLS if c in out.columns] + label_cols + FLASH_GEOM_COLS + region_cols + mover_cols
-    out = out[cols].copy()
-    if "mover_label" in out.columns:
-        out["mover_label"] = out["mover_label"].fillna("")
-    if "mover_partner_candids" in out.columns:
-        out["mover_partner_candids"] = out["mover_partner_candids"].fillna("")
-    return out
-
-
-def mover_labels_for_night(survivors: pd.DataFrame, loose_pool: pd.DataFrame) -> pd.DataFrame:
-    """candid + ``mover_*`` for the night's unexplained survivors (partners =
-    the night's loose one-off pool, as in docs/movers.md)."""
-    import movers
-
-    cols = ["candid", "ra", "dec", "jd", "magpsf", "pid"]
-    target = survivors.loc[survivors["group"] == "unexplained", cols]
-    lab = movers.label_movers(target, partners=loose_pool[cols])
-    return lab[["candid", *(c for c in lab.columns if c.startswith("mover_"))]]
+    cols = [c for c in FLASH_ID_COLS if c in out.columns] + label_cols + FLASH_GEOM_COLS + region_cols
+    return out[cols].copy()
 
 
 def _mag_keys(frame: pd.DataFrame, variant: str) -> list:
@@ -503,6 +489,151 @@ def calibration_rows(images_cov, groups, n_boot: int, seed: int) -> tuple[pd.Dat
     return pd.DataFrame(regions), pd.DataFrame(signif)
 
 
+# Main-sample size (~40 M survivors): flashes are prepared in batches and reduced to the
+# columns the statistics read, and group subsets are built only while in use.
+BATCH_ROWS = 2_000_000
+STAT_COLS = ["pid", "night", *UNION_STRATA, "maglimit", "magpsf", *[f"in_{r}" for r in FLASH_REGIONS]]
+
+
+class Groups(Mapping):
+    """name -> flashes, materialised on access from (frame, boolean mask)."""
+
+    def __init__(self, spec: dict[str, tuple[pd.DataFrame, np.ndarray | None]]):
+        self.spec = spec
+
+    def __getitem__(self, name):
+        frame, mask = self.spec[name]
+        return frame if mask is None else frame[mask]
+
+    def __iter__(self):
+        return iter(self.spec)
+
+    def __len__(self):
+        return len(self.spec)
+
+    def size(self, name) -> int:
+        frame, mask = self.spec[name]
+        return len(frame) if mask is None else int(mask.sum())
+
+
+def group_flags(f: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Per-flash group membership, as boolean arrays.
+
+    unexplained_old uses the alert-time ssdistnr label only; unexplained_now additionally
+    removes asteroid_now objects, i.e. not(asteroid_now or asteroid_alert or star or train
+    or satellite). star here is the label_rules star mask (PS1 sgscore or neargaia).
+    """
+    def arr(x):
+        return np.asarray(x, dtype=bool)
+
+    def num(name):
+        return pd.to_numeric(f[name], errors="coerce") if name in f.columns else pd.Series(np.nan, index=f.index)
+
+    group = f["group"]
+    flags = {name: arr(group == name) for name in ("asteroid", "star", "train", "unexplained", "satellite")}
+    flags["excl_ast_star"] = arr(~group.isin(["asteroid", "star"]))
+    for cls in ("LEO", "MEO", "GEO"):
+        flags[f"sat_{cls}"] = flags["satellite"] & (arr(f["sat_class"] == cls) if "sat_class" in f.columns else False)
+    if "asteroid_now" not in f.columns:
+        return flags
+    ast_now = arr(f["asteroid_now"].fillna(False).astype(bool))
+    if "asteroid_alert" in f.columns:
+        ast_alert = arr(f["asteroid_alert"].fillna(False).astype(bool))
+    else:
+        ast_alert = arr((num("ssdistnr") >= 0) & (num("ssdistnr") <= 10))
+    star = arr((num("distpsnr1") >= 0) & (num("distpsnr1") <= 1.5) & (num("sgscore1") >= 0.5)) | \
+        arr((num("neargaia") >= 0) & (num("neargaia") <= 1.5))
+    train = arr(f["is_train"].fillna(False).astype(bool)) if "is_train" in f.columns else flags["train"]
+    sat = arr(f["satellite_match"].fillna(False).astype(bool)) if "satellite_match" in f.columns else flags["satellite"]
+    flags["asteroid_now"] = ast_now & ~train & ~sat
+    flags["asteroid_now_only"] = ast_now & ~ast_alert & ~train & ~sat
+    flags["unexplained_old"] = ~ast_alert & ~star & ~train & ~sat
+    flags["unexplained_now"] = ~ast_now & ~ast_alert & ~star & ~train & ~sat
+    return flags
+
+
+class Batcher:
+    """Collect per-night flash frames; prepare and slim them every BATCH_ROWS rows."""
+
+    def __init__(self, images_cov: pd.DataFrame, flags: bool, write_flashes: bool = False):
+        self.images_cov, self.flags, self.write_flashes = images_cov, flags, write_flashes
+        self.done_tables = []
+        self.pending, self.n_pending, self.n_in = [], 0, 0
+        self.done, self.done_flags, self.raw_counts = [], [], pd.Series(dtype=np.int64)
+
+    def add(self, frame: pd.DataFrame):
+        self.pending.append(frame)
+        self.n_pending += len(frame)
+        self.n_in += len(frame)
+        if self.n_pending >= BATCH_ROWS:
+            self.flush()
+
+    def flush(self):
+        if not self.pending:
+            return
+        raw = pd.concat(self.pending, ignore_index=True)
+        self.pending, self.n_pending = [], 0
+        if "group" in raw.columns:
+            self.raw_counts = self.raw_counts.add(raw["group"].value_counts(), fill_value=0).astype(np.int64)
+        prep = prepare_flashes(raw, self.images_cov)
+        del raw
+        if self.flags:
+            self.done_flags.append(group_flags(prep))
+        if self.write_flashes:
+            unexplained = prep[prep["group"] == "unexplained"]
+            self.done_tables.append(flash_table(unexplained))
+        self.done.append(prep[[c for c in STAT_COLS if c in prep.columns]].copy())
+
+    def result(self, empty_columns) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+        self.flush()
+        if not self.done:
+            return prepare_flashes(pd.DataFrame(columns=empty_columns), self.images_cov), {}
+        frame = pd.concat(self.done, ignore_index=True)
+        self.done = []
+        flags = {}
+        if self.done_flags:
+            names = set().union(*self.done_flags)
+            flags = {k: np.concatenate([d.get(k, np.zeros(0, dtype=bool)) for d in self.done_flags]) for k in names}
+        return frame, flags
+
+
+def load_night(n: str) -> dict:
+    """One night's labelled C1-C7 survivors and 1% sample (runs in a forked worker)."""
+    import pyarrow.parquet as pq
+
+    args, c2 = _NIGHT_CTX
+    root = Path(args.root)
+    d = root / "data" / "alerts" / n
+    res = {"night": n}
+    irsa = cuts._irsa_for_night(root, n)
+    if (d / "oneoff.parquet").exists():
+        df = pq.read_table(d / "oneoff.parquet").to_pandas()
+        survivors, res["flow"] = cuts.apply_cuts(df, irsa=irsa, night=n, neighbour_count=c2.night_counts(n, df["candid"]))
+        res["sat"] = res["ast"] = (0, 0)
+        satlabel_path = (Path(args.satlabel_dir) / f"{n}.parquet") if args.satlabel_dir else None
+        if satlabel_path is not None and satlabel_path.exists():
+            lab = pq.read_table(satlabel_path).to_pandas()
+            smap = dict(zip(lab["candid"], lab["satellite_match"]))
+            cmap = dict(zip(lab["candid"], lab["sat_class"])) if "sat_class" in lab.columns else {}
+            survivors["satellite_match"] = survivors["candid"].map(smap).fillna(False).astype(bool)
+            survivors["sat_class"] = survivors["candid"].map(cmap).fillna("none")
+            res["sat"] = (1, int(lab["satellite_match"].sum()) if "satellite_match" in lab.columns else 0)
+        astlabel_path = (Path(args.astlabel_dir) / f"{n}.parquet") if args.astlabel_dir else None
+        if astlabel_path is not None and astlabel_path.exists():
+            alab = pq.read_table(astlabel_path).to_pandas()
+            amap = dict(zip(alab["candid"], alab["asteroid_now"]))
+            survivors["asteroid_now"] = survivors["candid"].map(amap).fillna(False).astype(bool)
+            res["ast"] = (1, int(alab["asteroid_now"].sum()) if "asteroid_now" in alab.columns else 0)
+        train_frame = df.assign(_c1=cuts._c1_mask(df)).loc[lambda x: x["_c1"]].drop(columns=["_c1"])
+        survivors = cuts.label_groups(survivors, train_frame=train_frame)
+        keep = [c for c in ("pid", "candid", "ra", "dec", "jd", "fid", "group", "ssdistnr", "magpsf", "sat_class", "asteroid_now", "asteroid_alert", "is_train", "satellite_match", "distpsnr1", "sgscore1", "neargaia") if c in survivors.columns]
+        # night_tarball is the flash table's "night" (the key of the blind split).
+        res["survivors"] = survivors[keep].assign(night_tarball=n) if args.write_flashes else survivors[keep]
+    if (d / "sample.parquet").exists():
+        res["sample"] = pq.read_table(d / "sample.parquet", columns=["pid", "ra", "dec", "fid", "magpsf"]).to_pandas()
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=".", help="repo root containing data/")
@@ -532,9 +663,10 @@ def main(argv=None) -> int:
     ap.add_argument("--no-calibration", action="store_true", help="skip the placebo calibration")
     ap.add_argument("--allow-unlabelled", action="store_true",
                     help="run even if some nights lack satellite or asteroid label files")
+    ap.add_argument("--workers", type=int, default=1, help="processes loading and labelling nights")
     ap.add_argument("--write-flashes", action="store_true",
                     help="also write results/<tag>_flashes.parquet: one row per unexplained survivor with band, "
-                         "night, position, in_<region> flags, geocentric angle and mover labels "
+                         "night, position, in_<region> flags and geocentric angle "
                          "(input of dossier.select_q3)")
     args = ap.parse_args(argv)
 
@@ -574,103 +706,62 @@ def main(argv=None) -> int:
 
     satinfo = {"nights_with_labels": 0, "matched_raw": 0}
     astinfo = {"nights_with_labels": 0, "matched_raw": 0}
-    surv_parts, sample_parts, flows, mover_parts = [], [], [], []
-    for n in primary:
-        d = alerts / n
-        irsa = cuts._irsa_for_night(root, n)
-        if (d / "oneoff.parquet").exists():
-            df = pq.read_table(d / "oneoff.parquet").to_pandas()
-            survivors, flow = cuts.apply_cuts(df, irsa=irsa, night=n, neighbour_count=c2.night_counts(n, df["candid"]))
-            flows.append(flow)
-            satlabel_path = (Path(args.satlabel_dir) / f"{n}.parquet") if args.satlabel_dir else None
-            if satlabel_path is not None and satlabel_path.exists():
-                lab = pq.read_table(satlabel_path).to_pandas()
-                smap = dict(zip(lab["candid"], lab["satellite_match"]))
-                cmap = dict(zip(lab["candid"], lab["sat_class"])) if "sat_class" in lab.columns else {}
-                survivors["satellite_match"] = survivors["candid"].map(smap).fillna(False).astype(bool)
-                survivors["sat_class"] = survivors["candid"].map(cmap).fillna("none")
-                satinfo["nights_with_labels"] += 1
-                satinfo["matched_raw"] += int(lab["satellite_match"].sum()) if "satellite_match" in lab.columns else 0
-            astlabel_path = (Path(args.astlabel_dir) / f"{n}.parquet") if args.astlabel_dir else None
-            if astlabel_path is not None and astlabel_path.exists():
-                alab = pq.read_table(astlabel_path).to_pandas()
-                amap = dict(zip(alab["candid"], alab["asteroid_now"]))
-                survivors["asteroid_now"] = survivors["candid"].map(amap).fillna(False).astype(bool)
-                astinfo["nights_with_labels"] += 1
-                astinfo["matched_raw"] += int(alab["asteroid_now"].sum()) if "asteroid_now" in alab.columns else 0
-            train_frame = df.assign(_c1=cuts._c1_mask(df)).loc[lambda x: x["_c1"]].drop(columns=["_c1"])
-            survivors = cuts.label_groups(survivors, train_frame=train_frame)
-            keep = [c for c in ("pid", "candid", "ra", "dec", "jd", "fid", "group", "ssdistnr", "magpsf", "sat_class", "asteroid_now", "asteroid_alert", "is_train", "satellite_match", "distpsnr1", "sgscore1", "neargaia") if c in survivors.columns]
-            if args.write_flashes:
-                mover_parts.append(mover_labels_for_night(survivors, df).assign(night_tarball=n))
-            surv_parts.append(survivors[keep])
-        if (d / "sample.parquet").exists():
-            s = pq.read_table(d / "sample.parquet", columns=["pid", "ra", "dec", "fid", "magpsf"]).to_pandas()
-            sample_parts.append(s)
-        print(f"{n}: done", flush=True)
+    flows = []
+    surv = Batcher(images_cov, flags=True, write_flashes=args.write_flashes)
+    samp = Batcher(images_cov, flags=False)
+    global _NIGHT_CTX
+    _NIGHT_CTX = (args, c2)
+    pool = multiprocessing.get_context("fork").Pool(args.workers) if args.workers > 1 else None
+    # imap keeps night order, so batches (and every output) do not depend on --workers.
+    for res in (pool.imap(load_night, primary) if pool else map(load_night, primary)):
+        if "flow" in res:
+            flows.append(res["flow"])
+            satinfo["nights_with_labels"] += res["sat"][0]
+            satinfo["matched_raw"] += res["sat"][1]
+            astinfo["nights_with_labels"] += res["ast"][0]
+            astinfo["matched_raw"] += res["ast"][1]
+            surv.add(res["survivors"])
+        if "sample" in res:
+            samp.add(res["sample"])
+        print(f"{res['night']}: done", flush=True)
+    if pool:
+        pool.close()
+        pool.join()
 
-    survivors = pd.concat(surv_parts, ignore_index=True) if surv_parts else pd.DataFrame(
-        columns=["pid", "ra", "dec", "fid", "group"])
-    sample = pd.concat(sample_parts, ignore_index=True) if sample_parts else pd.DataFrame(
-        columns=["pid", "ra", "dec", "fid"])
-    survivors_prep = prepare_flashes(survivors, images_cov)
-    sample_prep = prepare_flashes(sample, images_cov)
+    survivors_prep, flags = surv.result(["pid", "ra", "dec", "fid", "group"])
+    sample_prep, _ = samp.result(["pid", "ra", "dec", "fid"])
+    # Flashes are matched; drop the image columns no statistic reads (~34 M rows on the main sample).
+    images_cov = images_cov.drop(columns=["nid", "field", "rcid", "obsjd_mid", "exptime", "seeing",
+                                          "gal_lat_deg", "ecl_lat_deg", "night_tarball"], errors="ignore")
     if args.write_flashes:
         (root / "results").mkdir(parents=True, exist_ok=True)
         flash_path = root / "results" / f"{args.tag}_flashes.parquet"
-        unexplained = survivors_prep[survivors_prep["group"] == "unexplained"]
-        if mover_parts:  # carries night_tarball, the key of the blind split
-            unexplained = unexplained.merge(pd.concat(mover_parts, ignore_index=True), on="candid", how="left")
-        flash_table(unexplained).to_parquet(flash_path, index=False)
-        print(f"flashes: wrote {flash_path} rows={len(unexplained)}", flush=True)
+        flashes = pd.concat(surv.done_tables, ignore_index=True)
+        flashes.to_parquet(flash_path, index=False)
+        print(f"flashes: wrote {flash_path} rows={len(flashes)}", flush=True)
+        del flashes
+        surv.done_tables = []
 
-    groups: dict[str, pd.DataFrame] = {
-        "all": survivors_prep,
-        "asteroid": survivors_prep[survivors_prep["group"] == "asteroid"],
-        "star": survivors_prep[survivors_prep["group"] == "star"],
-        "train": survivors_prep[survivors_prep["group"] == "train"],
-        "unexplained": survivors_prep[survivors_prep["group"] == "unexplained"],
-        "excl_ast_star": survivors_prep[~survivors_prep["group"].isin(["asteroid", "star"])],
-        "sample_all": sample_prep,
-    }
-    if (survivors_prep.get("group") == "satellite").any():
-        groups["satellite"] = survivors_prep[survivors_prep["group"] == "satellite"]
-        if "sat_class" in survivors_prep.columns:
-            for cls in ("LEO", "MEO", "GEO"):
-                sub = survivors_prep[(survivors_prep["group"] == "satellite") & (survivors_prep["sat_class"] == cls)]
-                if len(sub):
-                    groups[f"sat_{cls}"] = sub
+    spec = {"all": (survivors_prep, None)}
+    for name in ("asteroid", "star", "train", "unexplained", "excl_ast_star"):
+        spec[name] = (survivors_prep, flags[name])
+    spec["sample_all"] = (sample_prep, None)
+    if flags["satellite"].any():
+        spec["satellite"] = (survivors_prep, flags["satellite"])
+        for cls in ("LEO", "MEO", "GEO"):
+            if flags[f"sat_{cls}"].any():
+                spec[f"sat_{cls}"] = (survivors_prep, flags[f"sat_{cls}"])
     # Current-catalogue asteroid groups (present when astlabels were merged).
-    # unexplained_old uses the alert-time ssdistnr label only;
-    # unexplained_now additionally removes asteroid_now objects, i.e.
-    # not(asteroid_now or asteroid_alert or star or train or satellite).
-    # star here is the label_rules star mask (PS1 sgscore or neargaia),
-    # recomputed from the kept columns; group=='unexplained' after the new
-    # labelling equals unexplained_now.
-    if "asteroid_now" in survivors_prep.columns:
-        def _col(name):
-            return survivors_prep[name] if name in survivors_prep.columns else pd.Series(False, index=survivors_prep.index)
-        _ast_now = survivors_prep["asteroid_now"].fillna(False).astype(bool)
-        _ast_alert = _col("asteroid_alert").fillna(False).astype(bool) if "asteroid_alert" in survivors_prep.columns else \
-            ((pd.to_numeric(survivors_prep.get("ssdistnr"), errors="coerce") >= 0) &
-             (pd.to_numeric(survivors_prep.get("ssdistnr"), errors="coerce") <= 10))
-        _star = ((pd.to_numeric(survivors_prep.get("distpsnr1"), errors="coerce") >= 0) &
-                 (pd.to_numeric(survivors_prep.get("distpsnr1"), errors="coerce") <= 1.5) &
-                 (pd.to_numeric(survivors_prep.get("sgscore1"), errors="coerce") >= 0.5)) | \
-                ((pd.to_numeric(survivors_prep.get("neargaia"), errors="coerce") >= 0) &
-                 (pd.to_numeric(survivors_prep.get("neargaia"), errors="coerce") <= 1.5))
-        _train = _col("is_train").fillna(False).astype(bool) if "is_train" in survivors_prep.columns else (survivors_prep["group"] == "train")
-        _sat = _col("satellite_match").fillna(False).astype(bool) if "satellite_match" in survivors_prep.columns else (survivors_prep["group"] == "satellite")
-        groups["asteroid_now"] = survivors_prep[_ast_now & ~_train & ~_sat]
-        groups["asteroid_now_only"] = survivors_prep[_ast_now & ~_ast_alert & ~_train & ~_sat]
-        groups["unexplained_old"] = survivors_prep[~_ast_alert & ~_star & ~_train & ~_sat]
-        groups["unexplained_now"] = survivors_prep[~_ast_now & ~_ast_alert & ~_star & ~_train & ~_sat]
+    for name in ("asteroid_now", "asteroid_now_only", "unexplained_old", "unexplained_now"):
+        if name in flags:
+            spec[name] = (survivors_prep, flags[name])
+    groups = Groups(spec)
 
     rows = []
     combo = 0
     if args.only_groups:
         want_g = set(args.only_groups.split(","))
-        groups = {k: v for k, v in groups.items() if k in want_g}
+        groups = Groups({k: v for k, v in groups.spec.items() if k in want_g})
     regions_run = [r for r in REGIONS if not args.only_regions or r in set(args.only_regions.split(","))]
     for gname, gframe in groups.items():
         for region in regions_run:
@@ -732,7 +823,7 @@ def main(argv=None) -> int:
             pw.to_csv(results_dir / f"{args.tag}_template_power.csv", index=False)
 
     n_img = len(images_cov)
-    group_counts = {k: int(len(v)) for k, v in groups.items()}
+    group_counts = {k: groups.size(k) for k in groups}
     # Ecliptic-band composition diagnostics (flashes inherit image band via pid).
     area_total = float(images_cov["area_deg2"].sum())
     area_by_band = (images_cov.groupby("ecl_band")["area_deg2"].sum() / area_total).round(4).to_dict()
@@ -753,18 +844,17 @@ def main(argv=None) -> int:
         "n_images_cov": int(n_img),
         "n_obsjd_nights_in_cov": int(images_cov["night"].nunique()),
         "n_oneoff_rows_input": int(sum(pq.read_metadata(p).num_rows for p in paths)) if paths else 0,
-        "n_survivors": int(len(survivors)),
-        "n_survivors_dropped_no_image": int(len(survivors) - len(survivors_prep)),
-        "n_sample_rows": int(len(sample)),
-        "n_sample_dropped_no_image": int(len(sample) - len(sample_prep)),
+        "n_survivors": int(surv.n_in),
+        "n_survivors_dropped_no_image": int(surv.n_in - len(survivors_prep)),
+        "n_sample_rows": int(samp.n_in),
+        "n_sample_dropped_no_image": int(samp.n_in - len(sample_prep)),
         "survivors_per_image": float(len(survivors_prep) / n_img) if n_img else None,
         "group_counts_used": group_counts,
         "satlabels": {**satinfo, "satlabel_dir": args.satlabel_dir,
                       "satellite_fraction_of_survivors": float(len(groups.get("satellite", [])) / max(1, len(survivors_prep)))},
         "astlabels": {**astinfo, "astlabel_dir": args.astlabel_dir},
         "template": template_info,
-        "group_counts_survivors_raw": (survivors["group"].value_counts().to_dict()
-                                        if "group" in survivors.columns else {}),
+        "group_counts_survivors_raw": {k: int(v) for k, v in surv.raw_counts.sort_values(ascending=False).items()},
         "sample_per_image": float(len(sample_prep) / n_img) if n_img else None,
         "image_area_share_by_ecl_band": {str(k): float(v) for k, v in area_by_band.items()},
         "flash_share_by_ecl_band": {g: {str(k): float(v) for k, v in d.items()} for g, d in flash_ecl.items()},
