@@ -16,6 +16,11 @@ almost entirely chance. Two properties are not:
   0 to 2 in each of five nulls (3 in total). One of the four has gaps of 51.7 and 269.3 arcsec and
   is what chance gives. The other three are evenly spaced.
 
+**Star-like flashes only** (added after the width check, `docs/shape_check.md`; `src/train_chance.py
+--starlike`). All 13 flashes of the three lines pass the width rule. Among the 2,891 star-like candidates
+364 sit in lines of three or more, against 351 +- 20 in 20 null catalogues, and no null has a line of
+more than five. Removing detector hits brings out no further lines.
+
 The search for compact, evenly spaced lines was made after seeing the 7-point line. It is a
 follow-up, not a preregistered test, and carries no p-value.
 

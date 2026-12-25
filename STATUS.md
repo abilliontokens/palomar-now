@@ -20,7 +20,7 @@
 No shadow deficit among unexplained ZTF flashes: R = 1.012 [0.962, 1.063], systematic uncertainty 0.088.
 
 ## Exploratory follow-up
-Most unexplained flashes are sharper than a star image and probably detector hits. The star-like ones avoid the shadow by 15 to 25%, on main and tuning nights (`docs/shape_check.md`). Not preregistered.
+Most unexplained flashes are sharper than a star image and probably detector hits. The star-like ones are 15 to 25% rarer in the shadow on the main nights and 23 to 29% on the tuning nights (`docs/shape_check.md`). Not preregistered.
 
 ## Candidates
 Three evenly spaced flash lines, Tier 2, most likely untracked objects in high orbits. Nothing in Tier 3.

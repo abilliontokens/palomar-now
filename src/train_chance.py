@@ -17,10 +17,14 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dossier as D  # noqa: E402
 
+STAR = "--starlike" in sys.argv  # only flashes as wide as star images (docs/shape_check.md)
 rank = pd.read_csv("results/candidates/q3_ranking.csv", dtype={"night": str})
 fl = pd.read_parquet("results/main_shadow_flashes.parquet", columns=["candid", "night", "ra", "dec", "jd", "group"],
                      filters=[("group", "==", "unexplained")])
 fl["night"] = fl["night"].astype(str)
+if STAR:
+    star = pd.read_parquet("results/shape_main_flags.parquet", columns=["candid", "starlike"]).query("starlike")["candid"]
+    fl, rank = fl[fl["candid"].isin(star)], rank[rank["candid"].isin(star)].reset_index(drop=True)
 key = (fl["jd"] * 1e6).round().astype("int64")
 fl = fl[key.isin(key[fl["candid"].isin(rank["candid"])])].reset_index(drop=True)
 size = fl.groupby((fl["jd"] * 1e6).round().astype("int64"))["candid"].transform("size")
@@ -47,7 +51,7 @@ for i in range(20):
     m["ra"] = (fl["ra"] + r * np.cos(a) / np.cos(np.radians(fl["dec"]))) % 360
     rows.append(count(m, f"null_{i}")[0])
 out = pd.DataFrame(rows)
-out.to_csv("results/candidates/train_chance.csv", index=False)
+out.to_csv(f"results/candidates/train_chance{'_starlike' if STAR else ''}.csv", index=False)
 num = out.drop(columns="catalogue")
 print(pd.DataFrame({"real": num.iloc[0], "null_mean": num.iloc[1:].mean(), "null_sd": num.iloc[1:].std(), "null_max": num.iloc[1:].max()}).round(1).to_string())
 big = real_n[real_n >= 5]

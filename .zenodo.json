@@ -1,0 +1,25 @@
+{
+ "title": "Palomar Now: re-running the POSS-I Earth-shadow flash test on modern ZTF data (derived tables and candidate dossiers)",
+ "upload_type": "dataset",
+ "access_right": "open",
+ "creators": [
+  {
+   "name": "TO BE FILLED BY THE OWNER"
+  }
+ ],
+ "description": "<p>Derived tables, candidate dossiers and code of a preregistered test of whether one-off star-like flashes in the public ZTF alert stream avoid Earth's shadow, as reported for 1950s photographic plates from the same telescope. The preregistered test finds no significant deficit (observed/expected 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088), but most flashes in the sample are probably cosmic-ray hits. An exploratory follow-up on star-like flashes finds 15 to 25% fewer inside the shadow, probably because satellite glints vanish there. The archive holds one dossier for each of the 10,170 unexplained flashes inside the fully dark shadow at 42,164 km. Not peer reviewed.</p>",
+ "keywords": [
+  "ZTF",
+  "POSS-I",
+  "satellite glints",
+  "Earth shadow",
+  "transients"
+ ],
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/abilliontokens/palomar-now",
+   "relation": "isSupplementTo",
+   "scheme": "url"
+  }
+ ]
+}

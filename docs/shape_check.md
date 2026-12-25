@@ -18,7 +18,8 @@ remove these. It uses the alert field `fwhm`, which for such hits is only a litt
 - Reference: one-off flashes that pass C1 to C7 and lie within 1.5 arcsec of a catalogued asteroid.
 - Threshold: the 5th percentile of the reference `bimage`, in cells of filter, image seeing
   (0.1 px steps) and `magpsf` (0.25 mag steps). Cells with fewer than 200 reference flashes use the
-  nearest filled magnitude cell of the same filter and seeing, then all magnitudes of that seeing.
+  nearest filled magnitude cell of the same filter and seeing. If that seeing step has no filled cell,
+  all magnitudes of the nearest seeing step are used.
 - A flash at or above the threshold is "star-like", one below it "too sharp". By construction 95% of
   asteroids are star-like.
 
@@ -120,6 +121,9 @@ shown to be all of it.
 
 - The preregistered result stands: no significant deficit in the full unexplained sample.
 - That sample is mostly detector hits, so this null says little about real flashes.
-- The star-like flashes avoid the shadow by 15 to 25%, on the main nights and on the separate tuning nights.
+- The star-like flashes are 15 to 25% rarer in the shadow on the main nights and 23 to 29% on the separate
+  tuning nights. The tuning z values rest on the bootstrap alone (their placebo scatter adds nothing).
+- The glint-train reference leaves out twelve nights with extremely crowded exposures. The asteroid
+  selection control uses asteroids that also helped to set the thresholds.
 - Unlisted satellites explain this without anything new. Nothing here points to another source.
 - A claim needs a new preregistration and nights after 2026-10-25.

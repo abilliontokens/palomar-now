@@ -162,3 +162,4 @@ Dated entries. Every install, download, decision, deviation and result goes here
 - **Gaia replies re-fetched (2026-12-25).** About 5% of the cached Gaia tables were corrupted by the VOTable writer; replies are now stored as JSON and all were asked again.
 - **Number review of the paper (2026-12-25).** A separate agent compared about 550 numbers with the result files; its corrections were applied.
 - **Video (2026-12-25).** Narrated with Kokoro. The first render said that defects cannot occur on a digital camera, which is wrong; corrected, and a scene on the star-width check added.
+- **Review of the width-check text (2026-12-25).** A separate agent checked about 230 numbers; none in the tables was wrong. Wording corrected: the share by eye (88%) and by the rule (two thirds) are now kept apart, and the tuning-night range is given separately.
