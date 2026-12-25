@@ -160,20 +160,20 @@ def build_coverage(root: Path, primary: list[str], cache: Path | None, rebuild: 
     import pyarrow.parquet as pq
 
     if cache is not None and cache.exists() and not rebuild:
-        cov_all = pq.read_table(cache).to_pandas()
+        cov_all = pq.read_table(cache).to_pandas(split_blocks=True, self_destruct=True)
         stale = [r for r in FLASH_REGIONS if f"frac_{r}" not in cov_all.columns]
         if stale:
             raise SystemExit(f"coverage cache {cache} lacks {len(stale)} regions (e.g. {stale[0]}); "
                              "rerun with --rebuild-coverage")
         # Filter to the selected nights' pids so a superset cache can be
         # reused for subset runs (attribution checks); warn on big shortfalls.
-        pidset = set()
-        for n in primary:
-            pf = root / "data" / "alerts" / n / "pids.parquet"
-            if pf.exists():
-                pidset.update(pq.read_table(pf, columns=["pid"]).column(0).to_pylist())
-        cov_filt = cov_all[cov_all["pid"].isin(pidset)]
-        frac = len(cov_filt) / max(1, len(pidset))
+        files = [root / "data" / "alerts" / n / "pids.parquet" for n in primary]
+        pids = np.unique(np.concatenate([pq.read_table(f, columns=["pid"]).column(0).to_numpy()
+                                         for f in files if f.exists()]))
+        img_pid = cov_all["pid"].to_numpy(dtype=np.int64)
+        keep = pids[np.searchsorted(pids, img_pid).clip(max=len(pids) - 1)] == img_pid
+        cov_filt = cov_all if keep.all() else cov_all[keep]
+        frac = len(cov_filt) / max(1, len(pids))
         print(f"coverage: reusing cache {cache}, filtered {len(cov_all)}->{len(cov_filt)} images "
               f"({frac:.3f} of selected pids)", flush=True)
         if frac < 0.95:
@@ -216,7 +216,7 @@ def build_coverage(root: Path, primary: list[str], cache: Path | None, rebuild: 
 
 def _jd_mid_lookup(flashes: pd.DataFrame, images_cov: pd.DataFrame) -> pd.Series:
     """Mid-exposure JD of each flash's image (pid -> obsjd_mid)."""
-    img = images_cov.drop_duplicates("pid")[["pid", "obsjd_mid"]].sort_values("pid")
+    img = images_cov[["pid", "obsjd_mid"]].drop_duplicates("pid").sort_values("pid")
     pos = np.searchsorted(img["pid"].to_numpy(dtype=np.int64), flashes["pid"].to_numpy(dtype=np.int64))
     pids = img["pid"].to_numpy(dtype=np.int64)
     pos_clip = np.clip(pos, 0, len(pids) - 1)
@@ -492,6 +492,7 @@ def calibration_rows(images_cov, groups, n_boot: int, seed: int) -> tuple[pd.Dat
 # Main-sample size (~40 M survivors): flashes are prepared in batches and reduced to the
 # columns the statistics read, and group subsets are built only while in use.
 BATCH_ROWS = 2_000_000
+NIGHT_CHUNK = 48
 STAT_COLS = ["pid", "night", *UNION_STRATA, "maglimit", "magpsf", *[f"in_{r}" for r in FLASH_REGIONS]]
 
 
@@ -678,10 +679,6 @@ def main(argv=None) -> int:
     if not primary:
         raise SystemExit("no primary nights selected")
 
-    cache = Path(args.coverage_cache) if args.coverage_cache else None
-    images_cov = build_coverage(root, primary, cache, args.rebuild_coverage)
-    print(f"images: {len(images_cov)} from {images_cov['night'].nunique()} obsjd-nights", flush=True)
-
     alerts = root / "data" / "alerts"
     c2 = cuts.C2Table(root)
     c2.require(primary)
@@ -707,13 +704,29 @@ def main(argv=None) -> int:
     satinfo = {"nights_with_labels": 0, "matched_raw": 0}
     astinfo = {"nights_with_labels": 0, "matched_raw": 0}
     flows = []
-    surv = Batcher(images_cov, flags=True, write_flashes=args.write_flashes)
-    samp = Batcher(images_cov, flags=False)
+    # Workers fork before the image table is loaded: they do not need it, and forking later
+    # duplicates its pages (the first main run hit its 40 GB cap that way).
     global _NIGHT_CTX
     _NIGHT_CTX = (args, c2)
     pool = multiprocessing.get_context("fork").Pool(args.workers) if args.workers > 1 else None
+
+    cache = Path(args.coverage_cache) if args.coverage_cache else None
+    images_cov = build_coverage(root, primary, cache, args.rebuild_coverage)
+    print(f"images: {len(images_cov)} from {images_cov['night'].nunique()} obsjd-nights", flush=True)
+    # Columns that neither flash matching nor any statistic reads.
+    images_cov = images_cov.drop(columns=["nid", "field", "rcid", "exptime", "seeing",
+                                          "gal_lat_deg", "ecl_lat_deg", "night_tarball"], errors="ignore")
+    surv = Batcher(images_cov, flags=True, write_flashes=args.write_flashes)
+    samp = Batcher(images_cov, flags=False)
+
+    def loaded():
+        """Nights in order; at most NIGHT_CHUNK finished nights wait in memory."""
+        for lo in range(0, len(primary), NIGHT_CHUNK):
+            chunk = primary[lo:lo + NIGHT_CHUNK]
+            yield from (pool.imap(load_night, chunk) if pool else map(load_night, chunk))
+
     # imap keeps night order, so batches (and every output) do not depend on --workers.
-    for res in (pool.imap(load_night, primary) if pool else map(load_night, primary)):
+    for res in loaded():
         if "flow" in res:
             flows.append(res["flow"])
             satinfo["nights_with_labels"] += res["sat"][0]
@@ -730,9 +743,8 @@ def main(argv=None) -> int:
 
     survivors_prep, flags = surv.result(["pid", "ra", "dec", "fid", "group"])
     sample_prep, _ = samp.result(["pid", "ra", "dec", "fid"])
-    # Flashes are matched; drop the image columns no statistic reads (~34 M rows on the main sample).
-    images_cov = images_cov.drop(columns=["nid", "field", "rcid", "obsjd_mid", "exptime", "seeing",
-                                          "gal_lat_deg", "ecl_lat_deg", "night_tarball"], errors="ignore")
+    images_cov = images_cov.drop(columns="obsjd_mid")
+    surv.images_cov = samp.images_cov = None  # release the wider table
     if args.write_flashes:
         (root / "results").mkdir(parents=True, exist_ok=True)
         flash_path = root / "results" / f"{args.tag}_flashes.parquet"

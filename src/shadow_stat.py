@@ -81,7 +81,8 @@ def attach_flash_strata(flashes: pd.DataFrame, images_cov: pd.DataFrame, region:
     computed from ra/dec/jd. Flashes whose pid has no coverage row are
     dropped (counted in attrs ``n_dropped_no_image``).
     """
-    img = images_cov.drop_duplicates("pid")[["pid", "night", *stratum_cols] + (["maglimit"] if "maglimit" in images_cov else [])]
+    cols = ["pid", "night", *stratum_cols] + (["maglimit"] if "maglimit" in images_cov else [])
+    img = images_cov.loc[images_cov["pid"].isin(flashes["pid"]), cols].drop_duplicates("pid")
     out = flashes.merge(img, on="pid", how="inner", suffixes=("", "_img"))
     n_dropped = int(len(flashes) - len(out))
     col = f"in_{region}"
