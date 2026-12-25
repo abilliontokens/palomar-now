@@ -197,7 +197,7 @@ row per candidate: tier and the status of every check). Hand-written tier reason
 
 - **Not queried is not excluded.** SkyBoT and MPChecker cover part of the list; elsewhere the item reads
   `not_checked` and the comparison with today's MPC catalogue is the item above it.
-- **The three-in-a-line pattern is mostly chance**: 1,467 candidates, 1,420 +- 32 in scrambled
+- **The three-in-a-line pattern is mostly chance**: 1,467 candidates, 1,420 +- 31 in scrambled
   catalogues (`src/train_chance.py`, `results/candidates/train_chance.csv`). Tier 2 from this rule
   alone means "in a crowded exposure" far more often than "part of a train".
 - **Three evenly spaced lines** are described in `docs/q3_lines.md`.

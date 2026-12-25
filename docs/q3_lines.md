@@ -8,7 +8,7 @@ Code and inputs were frozen first (tag `q3-lines-snapshot-2026-12-25`, checksums
 
 The preregistered Tier-2 rule marks three or more unexplained flashes of one exposure on one great
 circle within 5 arcsec. It marks 1,467 of the 10,170 candidates. Moving every flash by 0.05 to
-0.2 deg in a random direction (20 null catalogues) gives 1,420 +- 32, so the rule by itself is
+0.2 deg in a random direction (20 null catalogues) gives 1,420 +- 31, so the rule by itself is
 almost entirely chance. Two properties are not:
 
 - **Length.** Seven candidates lie on one 7-point line. The null never exceeds 5 points.

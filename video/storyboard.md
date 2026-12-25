@@ -1,4 +1,4 @@
-# Palomar Now — storyboard (rough cut, 1080p30)
+# Palomar Now — storyboard (1080p30)
 
 Render: `video/build.ps1` (matplotlib scenes in `video/scenes/`, ffmpeg assembly).
 Every number on screen comes from `video/values.json`. `NUMBERS PENDING` = a key
@@ -19,10 +19,11 @@ no real plate scans or ZTF cutouts are shown (none are in the committed repo).
 | S10 | Families | narration | Stacked/share bars for the five label groups | grp_*_pct, grp_unexplained_n |
 | S11 | Controls | narration | Forest plot (tuning, umbra): trains, GEO sats, stars, asteroids vs R=1, with expectations | ctrl_*_umbra_R/lo/hi |
 | S12 | POSS-I result | narration | O vs E bars under 3 expectations + within-plate R with CI; shuffled-null strip | poss1_O, poss1_E_primary, poss1_R_primary/lo/hi, poss1_R_dfs, poss1_R_equal, poss1_R_hemi, poss1_E_equal, poss1_E_hemi, poss1_mean_per_plate, poss1_shadow_mean_per_plate, poss1_plates_touching, poss1_xe422_share, poss1_shuffled_pctile, poss1_replication_n, poss1_doherty_paper_n, poss1_sens_range |
-| S13 | ZTF main result | narration | Placeholder slide: big "NUMBERS PENDING", ghost R axis; separate tuning-validation inset clearly labelled NOT the result | R_primary (pending), tuning_primary_R/lo/hi, tuning_primary_OE, sigma_sys_umbra |
+| S13 | ZTF main result | narration | Observed and expected bars, R card, the even-sky value as a contrast, tuning value in small print | R_primary, O_primary, E_primary, sigma_sys, hemi_R_main |
+| S16 | What was left in the dark | narration | Difference images of the three evenly spaced lines, chance rate, repeat after 34 min | line_*, n_unexpl_dfs |
 | S14 | Limitations | narration | Four limit cards: placebo scatter, 3σ floor, depth/cut losses, i-band | placebo_mean, placebo_sd, power_3sigma_pct, alert_turnon_mag, c3_train_loss_pct, iband_R |
-| S15 | Close | narration | Two-column summary card (POSS-I measured / ZTF pending) | poss1_R_primary, R_primary (pending marker) |
+| S15 | Close | narration | Two-column summary card (POSS-I and ZTF) | poss1_R_primary, R_primary |
 
-Narration track: none in the rough cut. `build.ps1 -Narration narration.wav`
+Narration track: `video/scenes/narrate.py` (Kokoro, local text-to-speech); it also sets the scene lengths.
 (or `video/narration.wav` next to the script) is mixed in if present.
 Subtitles: burned in from the same narration text, plus `video/subtitles.srt`.

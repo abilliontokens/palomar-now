@@ -1,7 +1,7 @@
 """Cut-flow funnel on the tuning nights (Section 3.2).
 
-Input : results/tuning_final_cutflow.csv (night x filter x cut counts, 256
-        primary tuning nights; written by src/cuts.py via run_shadow_test.py).
+Input : results/tuning_final_cutflow.csv (night x filter x cut counts, 249
+        tuning nights with images; written by src/cuts.py via run_shadow_test.py).
 Output: paper/figures/cutflow.pdf|png and cutflow_table.csv (the numbers).
 
 For the main sample, rerun with ``--tag main_shadow`` once
@@ -21,6 +21,8 @@ args = ap.parse_args()
 
 d = pd.read_csv(RESULTS / f"{args.tag}_cutflow.csv")
 d = d[~d.truncated.astype(bool)]  # primary analysis excludes truncated nights
+# IRSA image metadata ends on 2026-10-25: later nights have no images and lose every row at C5
+d = d[d.night.astype(int) <= 20261025]
 stages = ["start", "C1", "C2", "C3", "C4", "C5", "C6", "C7"]
 labels = {
     "start": "Loose one-offs\n(positive, ndethist ≤ 2 kept)",

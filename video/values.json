@@ -1,7 +1,7 @@
 {
  "_about": "Every number shown in the video comes from this file. value is the exact string drawn on screen (or spoken). status=pending renders as NUMBERS PENDING. kind=structural items are labels/ids, not data. Sources are committed repo files unless noted.",
  "meta": {
-  "tuning_n_nights_note": "256 primary tuning nights (paper/main.typ data sec)"
+  "tuning_n_nights_note": "249 tuning nights with image metadata (paper/main.typ data section)"
  },
  "values": {
   "claim_deficit_pct": {
@@ -145,98 +145,98 @@
    "kind": "value"
   },
   "n_tuning_nights": {
-   "value": "256",
-   "source": "results/tuning_final_summary.json (n_primary_nights)",
+   "value": "249",
+   "source": "results/tuning_final_cutflow.csv (tuning nights with image metadata, to 2026-10-25)",
    "note": "primary tuning nights",
    "status": "measured",
    "kind": "value"
   },
   "night_range_tuning": {
-   "value": "2018-06-01 to 2026-12-07",
+   "value": "2018-06-01 to 2026-10-15",
    "source": "paper/main.typ data sec",
    "note": "tuning night range",
    "status": "measured",
    "kind": "value"
   },
   "n_loose_tuning": {
-   "value": "12,062,533",
+   "value": "11,461,758",
    "source": "paper/figures/cutflow_table.csv row start",
    "note": "loose one-offs",
    "status": "measured",
    "kind": "value"
   },
   "cf_c1_out": {
-   "value": "10,782,567",
+   "value": "10,230,018",
    "source": "paper/figures/cutflow_table.csv row C1",
    "note": "one detection only (C1) remaining",
    "status": "measured",
    "kind": "count"
   },
   "cf_c1_removed": {
-   "value": "1,279,966",
+   "value": "1,231,740",
    "source": "paper/figures/cutflow_table.csv row C1",
    "note": "one detection only (C1) removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c1_removed_pct": {
-   "value": "10.6%",
+   "value": "10.7%",
    "source": "paper/figures/cutflow_table.csv row C1 (removed/share reaching it)",
    "note": "one detection only (C1) share removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c2_out": {
-   "value": "10,604,911",
+   "value": "10,057,701",
    "source": "paper/figures/cutflow_table.csv row C2",
    "note": "isolated position (C2) remaining",
    "status": "measured",
    "kind": "count"
   },
   "cf_c2_removed": {
-   "value": "177,656",
+   "value": "172,317",
    "source": "paper/figures/cutflow_table.csv row C2",
    "note": "isolated position (C2) removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c2_removed_pct": {
-   "value": "1.6%",
+   "value": "1.7%",
    "source": "paper/figures/cutflow_table.csv row C2 (removed/share reaching it)",
    "note": "isolated position (C2) share removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c3_out": {
-   "value": "6,242,469",
+   "value": "5,821,926",
    "source": "paper/figures/cutflow_table.csv row C3",
    "note": "real-bogus score (C3) remaining",
    "status": "measured",
    "kind": "count"
   },
   "cf_c3_removed": {
-   "value": "4,362,442",
+   "value": "4,235,775",
    "source": "paper/figures/cutflow_table.csv row C3",
    "note": "real-bogus score (C3) removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c3_removed_pct": {
-   "value": "41.1%",
+   "value": "42.1%",
    "source": "paper/figures/cutflow_table.csv row C3 (removed/share reaching it)",
    "note": "real-bogus score (C3) share removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c4_out": {
-   "value": "6,212,568",
+   "value": "5,794,105",
    "source": "paper/figures/cutflow_table.csv row C4",
    "note": "clean pixels (C4) remaining",
    "status": "measured",
    "kind": "count"
   },
   "cf_c4_removed": {
-   "value": "29,901",
+   "value": "27,821",
    "source": "paper/figures/cutflow_table.csv row C4",
    "note": "clean pixels (C4) removed",
    "status": "measured",
@@ -257,14 +257,14 @@
    "kind": "count"
   },
   "cf_c5_removed": {
-   "value": "1,059,481",
+   "value": "641,018",
    "source": "paper/figures/cutflow_table.csv row C5",
    "note": "star-like shape (C5) removed",
    "status": "measured",
    "kind": "value"
   },
   "cf_c5_removed_pct": {
-   "value": "17.1%",
+   "value": "11.1%",
    "source": "paper/figures/cutflow_table.csv row C5 (removed/share reaching it)",
    "note": "star-like shape (C5) share removed",
    "status": "measured",

@@ -70,7 +70,7 @@ def summarise(a, rank):
         if not f.exists():
             continue
         ev = json.loads(f.read_text())
-        rows.append({**r, "tier": ev["tier"]["tier"], "n_train": ev["same_exposure_train"]["n_in_train"],
+        rows.append({**r, "ra": ev["summary"]["ra"], "dec": ev["summary"]["dec"], "tier": ev["tier"]["tier"], "n_train": ev["same_exposure_train"]["n_in_train"],
                      "explained_by": "+".join(ev["tier"]["explains_keys"] + ev["tier"]["likely_keys"]),
                      "patterns": "+".join(ev["tier"]["pattern_keys"]),
                      **{i["key"]: i["status"] for i in ev["checklist"]}})

@@ -79,7 +79,7 @@ def s13_main(fig, ph):
     subtitle(ax, f"{V('n_nights_main')} main-sample nights, unexplained flashes, g+r, GEO umbra")
     top = 3.6 / num("O_primary")
     for i, (x, lab, key, colour) in enumerate(((1.4, "expected", "E_primary", BLUE), (4.4, "observed", "O_primary", GREEN))):
-        h = 3.6 * min(1.0, max(0.02, ph * 5 - i * 0.6)) * num(key) * top / 3.6
+        h = 3.6 * min(1.0, max(0.02, ph * 8)) * num(key) * top / 3.6
         ax.add_patch(Rectangle((x, 2.0), 2.4, h, facecolor=colour, zorder=2))
         ax.text(x + 1.2, 2.0 + h + 0.15, V(key), color=FG, fontsize=26, ha="center", fontweight="bold")
         ax.text(x + 1.2, 1.8, lab, color=FG, fontsize=20, ha="center", va="top")

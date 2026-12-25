@@ -113,7 +113,8 @@ d = [r for r in q4 if r["region"] == "dfs_42164"][0]
 check(V("poss1_R_dfs") == f"{float(d['R_primary']):.2f}", "poss1_R_dfs")
 
 summ = json.load(open(ROOT / "results/tuning_final_summary.json"))
-check(V("n_tuning_nights") == i(summ["n_primary_nights"]), "n_tuning_nights == summary")
+tn = {r["night"] for r in csv.DictReader(open(ROOT / "results/tuning_final_cutflow.csv")) if int(r["night"]) <= 20261025 and r["truncated"] == "False"}
+check(V("n_tuning_nights") == i(len(tn)), "n_tuning_nights == tuning nights with images")
 gc = summ["group_counts_survivors_raw"]
 tot = sum(gc.values())
 for g in gc:
