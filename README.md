@@ -9,14 +9,15 @@ Questions:
 4. Does the same code give the same answer on the POSS-I flash catalogue?
 
 ## Result in short
-- **No shadow deficit in ZTF.** On 2,011 nights, 14,280 unexplained flashes lie in Earth's shadow at geosynchronous distance against 14,113 expected: ratio 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088. A 3-sigma detection would need a change of about 28%.
-- **Most of those flashes are probably not light.** In a blind look, 177 of 200 were sharper than a star image, as cosmic-ray hits are. The flashes that do look like star images are 15 to 25% rarer inside the shadow on the main nights and 23 to 29% on the separate tuning nights. This was found after the main result, so it is exploratory. Unlisted satellites are the likely cause (`docs/shape_check.md`).
+- **No shadow deficit in ZTF.** On 2,011 nights, 14,280 unexplained flashes lie in Earth's shadow at geosynchronous distance against 14,113 expected: ratio 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088. A 3-sigma detection would need a ratio 28% away from 1, which is a true deficit of about 34%.
+- **Most of those flashes are probably not light.** In a blind look, 177 of 200 were sharper than a star image, as cosmic-ray hits are. The flashes that do look like star images are 21 to 34% rarer inside the shadow on the main nights and 29 to 35% on the separate tuning nights (observed over expected 0.85 to 0.75 and 0.77 to 0.71; the method shrinks a deficit, which these percentages undo). This was found after the main result, so it is exploratory. Unlisted satellites are the likely cause (`docs/shape_check.md`).
 - **The controls work.** Glint trains and geosynchronous satellites avoid the shadow; stars do not.
 - **The expectation decides.** Assuming an even sky, the same flashes show an apparent deficit of about half.
 - **POSS-I:** with a within-plate expectation the 1950s catalogue gives 1.02 (0.91 to 1.36), no deficit.
 - **Left over:** of 10,170 unexplained flashes in the darkest part of the shadow, 7,279 are probably detector hits and 81 more have a known cause (mostly outer moons of the giant planets and supernovae). 2,810 stay unidentified, among them three evenly spaced flash lines in the dark shadow, most likely untracked objects in high orbits (`docs/q3_lines.md`).
+- **Mathematics checked:** the formulas and the main table arithmetic are proved in Lean 4 (`lean/`, `lake build`).
 
-Paper draft: `paper/main.pdf`. Not peer reviewed.
+Paper: `paper/main.pdf`. Not peer reviewed.
 
 The full plan is in `docs/plan.md`. The analysis rules are fixed in `preregistration.md` before the main sample is opened.
 Progress: `STATUS.md`. Dated log of every step: `docs/lab_notebook.md`.
@@ -27,6 +28,7 @@ Progress: `STATUS.md`. Dated log of every step: `docs/lab_notebook.md`.
 - `results/`: tables, figures, candidate dossiers
 - `docs/`: plan, prior work, lab notebook
 - `paper/`, `video/`: final outputs
+- `lean/`: formal proofs of the paper's formulas and table arithmetic
 
 ## Machines
 - Heavy work runs on the Ubuntu server, with a 200 GB cap on the project folder.

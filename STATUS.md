@@ -9,18 +9,18 @@
 | 4 Candidates and cut-flow | done | cut-flow complete; blind check of 200 survivors done: 177 look like detector hits (`docs/shape_check.md`) |
 | 5 Satellite and asteroid matching | done (`docs/satmatch_calibration.md`, `docs/asteroid_relabel.md`) | match and false-match rates measured (passed) |
 | 6 Shadow test | done 2026-12-25 | controls pass, GEO satellites narrowly (0.454 against a limit of 0.5) |
-| 7 Detection rate and power | done (`docs/detection_rate.md`, `docs/power_tests.md`) | smallest detectable change about 28% |
+| 7 Detection rate and power | done (`docs/detection_rate.md`, `docs/power_tests.md`) | smallest detectable change of the ratio about 28%, a true deficit of about 34% |
 | 8 Follow-up | done (`docs/dossier_method.md`, `docs/q3_lines.md`) | 10,170 dossiers; 2,891 are star-like; cutouts not inspected one by one |
 | 9 POSS-I link | done (`docs/q4_poss1.md`, `docs/q4_glint_sim.md`) | same geometry and statistic on both (passed) |
 | 10 Robustness | done (`results/robustness_main.csv`, `docs/independent_check.md`) | result survives; six variants not run |
-| 11 Paper | draft complete (`paper/main.pdf`) | numbers checked by a separate agent |
+| 11 Paper | draft complete (`paper/main.pdf`) | numbers checked by a second AI agent; formulas and table arithmetic proved in Lean (`lean/`) |
 | 12 Video | done, 10 minutes (`video/`) | numbers checked by `video/scenes/check_values.py` |
 
 ## Result
 No shadow deficit among unexplained ZTF flashes: R = 1.012 [0.962, 1.063], systematic uncertainty 0.088.
 
 ## Exploratory follow-up
-Most unexplained flashes are sharper than a star image and probably detector hits. The star-like ones are 15 to 25% rarer in the shadow on the main nights and 23 to 29% on the tuning nights (`docs/shape_check.md`). Not preregistered.
+Most unexplained flashes are sharper than a star image and probably detector hits. The star-like ones are 21 to 34% rarer in the shadow on the main nights and 29 to 35% on the tuning nights (`docs/shape_check.md`). Not preregistered.
 
 ## Candidates
 Three evenly spaced flash lines, Tier 2, most likely untracked objects in high orbits. Nothing in Tier 3.

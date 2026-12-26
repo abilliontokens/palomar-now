@@ -20,5 +20,5 @@ Open points for the owner:
 2. A licence. The repository has none, so nobody may reuse the code yet. `src/tracklets.py` is a port of
    Apache-2.0 code from Fink and must keep that notice.
 3. A Zenodo account; upload `release/`, then put the DOI into the paper and the README.
-4. Wording of the AI-assistance statement and the acknowledgements.
+4. Done: AI statement and acknowledgements are in the paper; change them there if you want other wording.
 5. Whether to contact outside experts about the three flash lines before publishing (plan section 7).

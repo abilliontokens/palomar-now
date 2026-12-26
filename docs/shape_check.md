@@ -127,3 +127,12 @@ shown to be all of it.
   selection control uses asteroids that also helped to set the thresholds.
 - Unlisted satellites explain this without anything new. Nothing here points to another source.
 - A claim needs a new preregistration and nights after 2026-10-25.
+
+## Correction for the size of the deficit (2026-12-26)
+
+The expected count of a stratum uses its density over all of its area, the shadow included, so a deficit
+lowers its own expectation: `R = q / (1 - (1 - q) f)`, with `q` the true density ratio and `f` the mean area
+share of the shadow in its strata (0.27 for all unexplained flashes, 0.30 for the star-like ones). `R` is unchanged; the
+percentages above are `1 - R` and understate the deficit. `results/attenuation.csv` gives `q`: 0.79
+[0.70, 0.89] at the 5th percentile to 0.66 [0.56, 0.77] at the 50th on the main nights, 0.71 [0.52, 0.94] and
+0.65 [0.37, 0.98] on the tuning nights.
