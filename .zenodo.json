@@ -8,7 +8,7 @@
    "affiliation": "Independent Researcher"
   }
  ],
- "description": "<p>Derived tables, candidate dossiers and code of a preregistered test of whether one-off star-like flashes in the public ZTF alert stream avoid Earth's shadow, as reported for 1950s photographic plates from the same telescope. The preregistered test finds no significant deficit (observed/expected 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088), but most flashes in the sample are probably cosmic-ray hits. An exploratory follow-up on star-like flashes finds 21 to 34% fewer inside the shadow (best estimates, wide errors), probably because satellite glints vanish there. The archive holds one dossier for each of the 10,170 unexplained flashes inside the fully dark shadow at 42,164 km. Not peer reviewed.</p>",
+ "description": "<p>Derived tables, candidate dossiers, paper and video of a preregistered test of whether one-off star-like flashes in the public ZTF alert stream avoid Earth's shadow, as reported for 1950s photographic plates from the same telescope. The preregistered test finds no significant deficit (observed/expected 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088), but most flashes in the sample are probably cosmic-ray hits. An exploratory follow-up on star-like flashes finds 21 to 34% fewer inside the shadow (best estimates, wide errors), probably because satellite glints vanish there. The archive holds one dossier for each of the 10,170 unexplained flashes inside the fully dark shadow at 42,164 km. Not peer reviewed.</p><p>The code is on GitHub under the Apache License 2.0. The CC BY 4.0 licence covers the tables and text made for this study. Image cutouts in the dossiers come from the public ZTF alert stream (ZTF / Caltech / IPAC) and the DESI Legacy Imaging Surveys and stay under the terms of those projects; please credit them. File checksums are in SHA256SUMS.</p>",
  "keywords": [
   "ZTF",
   "POSS-I",
@@ -22,5 +22,6 @@
    "relation": "isSupplementTo",
    "scheme": "url"
   }
- ]
+ ],
+ "license": "cc-by-4.0"
 }

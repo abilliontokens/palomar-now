@@ -17,8 +17,7 @@ Build the archives with `src/make_release.sh` (writes `release/`, with checksums
 Open points for the owner:
 
 1. Done: author is Jimmy Munson, Independent Researcher.
-2. Done for the code: Apache License 2.0 (`LICENSE`, `NOTICE`). The data archives still need a licence, which is
-   chosen on the Zenodo upload form.
-3. A Zenodo account; upload `release/`, then put the DOI into the paper and the README.
+2. Done for the code: Apache License 2.0 (`LICENSE`, `NOTICE`). The data archive is under CC BY 4.0.
+3. Zenodo draft 25643979 (doi:10.5281/zenodo.25643979, CC BY 4.0) holds the files of `release/`; it is public once the owner publishes it.
 4. Done: AI statement and acknowledgements are in the paper; change them there if you want other wording.
 5. Whether to contact outside experts about the three flash lines before publishing (plan section 7).

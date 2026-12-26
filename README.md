@@ -18,6 +18,7 @@ Questions:
 - **Mathematics checked:** the formulas and the main table arithmetic are proved in Lean 4 (`lean/`, `lake build`).
 
 Paper: `paper/main.pdf`. Not peer reviewed.
+Data archive: https://doi.org/10.5281/zenodo.25643979
 Author: Jimmy Munson, Independent Researcher, james@909s.click
 
 The full plan is in `docs/plan.md`. The analysis rules are fixed in `preregistration.md` before the main sample is opened.
@@ -38,6 +39,6 @@ Progress: `STATUS.md`. Dated log of every step: `docs/lab_notebook.md`.
 - Credentials live in `.env` (gitignored, chmod 600).
 
 ## Licence
-The code is under the Apache License 2.0 (`LICENSE`): you may use, change and share it, also commercially, if you keep the
+The data archive on Zenodo is under CC BY 4.0. The code is under the Apache License 2.0 (`LICENSE`): you may use, change and share it, also commercially, if you keep the
 notices. `NOTICE` lists the parts that come from other projects. Data from ZTF, Space-Track and the other archives stay under
 their own terms.
