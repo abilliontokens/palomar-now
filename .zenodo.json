@@ -4,10 +4,11 @@
  "access_right": "open",
  "creators": [
   {
-   "name": "TO BE FILLED BY THE OWNER"
+   "name": "Munson, Jimmy",
+   "affiliation": "Independent Researcher"
   }
  ],
- "description": "<p>Derived tables, candidate dossiers and code of a preregistered test of whether one-off star-like flashes in the public ZTF alert stream avoid Earth's shadow, as reported for 1950s photographic plates from the same telescope. The preregistered test finds no significant deficit (observed/expected 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088), but most flashes in the sample are probably cosmic-ray hits. An exploratory follow-up on star-like flashes finds 15 to 25% fewer inside the shadow, probably because satellite glints vanish there. The archive holds one dossier for each of the 10,170 unexplained flashes inside the fully dark shadow at 42,164 km. Not peer reviewed.</p>",
+ "description": "<p>Derived tables, candidate dossiers and code of a preregistered test of whether one-off star-like flashes in the public ZTF alert stream avoid Earth's shadow, as reported for 1950s photographic plates from the same telescope. The preregistered test finds no significant deficit (observed/expected 1.012, 95% interval 0.962 to 1.063, systematic uncertainty 0.088), but most flashes in the sample are probably cosmic-ray hits. An exploratory follow-up on star-like flashes finds 21 to 34% fewer inside the shadow (best estimates, wide errors), probably because satellite glints vanish there. The archive holds one dossier for each of the 10,170 unexplained flashes inside the fully dark shadow at 42,164 km. Not peer reviewed.</p>",
  "keywords": [
   "ZTF",
   "POSS-I",

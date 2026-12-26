@@ -3,7 +3,12 @@ title: "Palomar Now: re-running the POSS-I Earth-shadow flash test on modern ZTF
 message: "Not peer reviewed. If you use the code or the tables, please cite this repository."
 type: software
 authors:
-  - alias: abilliontokens
+  - family-names: Munson
+    given-names: Jimmy
+    affiliation: Independent Researcher
+    email: james@909s.click
+    alias: abilliontokens
+license: Apache-2.0
 repository-code: "https://github.com/abilliontokens/palomar-now"
 date-released: "2026-12-25"
 keywords: [ZTF, POSS-I, satellite glints, Earth shadow, transients, technosignatures]

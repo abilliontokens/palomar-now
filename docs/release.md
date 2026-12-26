@@ -16,9 +16,9 @@ Build the archives with `src/make_release.sh` (writes `release/`, with checksums
 
 Open points for the owner:
 
-1. Author names and affiliations (`paper/main.typ`, `CITATION.cff`, `.zenodo.json`).
-2. A licence. The repository has none, so nobody may reuse the code yet. `src/tracklets.py` is a port of
-   Apache-2.0 code from Fink and must keep that notice.
+1. Done: author is Jimmy Munson, Independent Researcher.
+2. Done for the code: Apache License 2.0 (`LICENSE`, `NOTICE`). The data archives still need a licence, which is
+   chosen on the Zenodo upload form.
 3. A Zenodo account; upload `release/`, then put the DOI into the paper and the README.
 4. Done: AI statement and acknowledgements are in the paper; change them there if you want other wording.
 5. Whether to contact outside experts about the three flash lines before publishing (plan section 7).
