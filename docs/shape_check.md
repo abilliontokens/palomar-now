@@ -138,5 +138,5 @@ percentages above are `1 - R` and understate the deficit. `results/attenuation.c
 0.65 [0.37, 0.98] on the tuning nights.
 
 The intervals above are the night bootstrap alone. With the placebo scatter included
-(`src/attenuation_total.py`, columns `q_tot_lo` and `q_tot_hi`) they are [0.62, 0.995] and [0.51, 0.85] on the
-main nights, [0.52, 0.92] and [0.37, 0.98] on the tuning nights. The paper quotes these total intervals.
+(`src/attenuation_total.py`, columns `q_tot_lo` and `q_tot_hi`) they are [0.61, 0.99] and [0.50, 0.84] on the
+main nights, [0.52, 0.94] and [0.37, 0.98] on the tuning nights, where the placebos add no scatter. The paper quotes these total intervals.
