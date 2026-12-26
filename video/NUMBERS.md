@@ -6,7 +6,7 @@ Values marked NUMBERS PENDING have no committed source yet; they are filled
 from `results/main_shadow_*` after the single main run (see `paper/main.typ`
 header) by editing `values.json` only.
 
-106 keys shown. Pending: none.
+123 keys shown. Pending: none.
 
 | Scenes | Key | On screen / narrated | Source |
 |---|---|---|---|
@@ -77,17 +77,20 @@ header) by editing `values.json` only.
 | S12 | `poss1_E_hemi` | 1398 | results/q4_poss1_primary.csv umbra_42164 E_hemispheric |
 | S12 | `poss1_E_primary` | 489.3 | results/q4_poss1_primary.csv umbra_42164 E_primary |
 | S12 | `poss1_O` | 498 | results/q4_poss1_primary.csv umbra_42164 O |
-| S12 | `poss1_R_dfs` | 0.90 | results/q4_poss1_primary.csv dfs_42164 R_primary |
 | S12 | `poss1_R_equal` | 0.71 | results/q4_poss1_primary.csv umbra_42164 R_equal_catalogue |
-| S12 | `poss1_R_hemi` | 0.36 | results/q4_poss1_primary.csv umbra_42164 R_hemispheric |
-| S12, S15 | `poss1_R_primary` | 1.02 | results/q4_poss1_primary.csv umbra_42164 R_primary |
-| S12, S15 | `poss1_R_primary_hi` | 1.36 | results/q4_poss1_primary.csv umbra_42164 boot_primary_ci_hi |
-| S12, S15 | `poss1_R_primary_lo` | 0.91 | results/q4_poss1_primary.csv umbra_42164 boot_primary_ci_lo |
+| S12 | `poss1_R_if_30` | 0.88 | results/q4_poss1_attenuation.csv umbra_42164 R_if_q_0p7 |
+| S12 | `poss1_R_primary` | 1.02 | results/q4_poss1_primary.csv umbra_42164 R_primary |
+| S12 | `poss1_R_primary_hi` | 1.36 | results/q4_poss1_primary.csv umbra_42164 boot_primary_ci_hi |
+| S12 | `poss1_R_primary_lo` | 0.91 | results/q4_poss1_primary.csv umbra_42164 boot_primary_ci_lo |
 | S12 | `poss1_mean_per_plate` | 169.9 | docs/q4_poss1.md weighting note |
 | S12 | `poss1_plates_touching` | 10 of 635 | docs/q4_poss1.md plate fractions |
+| S12, S15 | `poss1_q` | 1.05 | results/q4_poss1_attenuation.csv umbra_42164 q |
+| S12, S15 | `poss1_q_dfs` | 0.73 | results/q4_poss1_attenuation.csv dfs_42164 q |
+| S12, S15 | `poss1_q_dfs_hi` | 1.06 | results/q4_poss1_attenuation.csv dfs_42164 q_hi |
+| S12, S15 | `poss1_q_dfs_lo` | 0.00 | results/q4_poss1_attenuation.csv dfs_42164 q_lo |
+| S12, S15 | `poss1_q_hi` | 1.86 | results/q4_poss1_attenuation.csv umbra_42164 q_hi |
+| S12, S15 | `poss1_q_lo` | 0.75 | results/q4_poss1_attenuation.csv umbra_42164 q_lo |
 | S12 | `poss1_shadow_mean_per_plate` | 119 | docs/q4_poss1.md weighting note |
-| S12 | `poss1_shuffled_pctile` | 67th percentile | docs/q4_poss1.md shuffled null; paper/main.typ Q4 sec |
-| S12 | `poss1_xe422_share` | 122 of 498 | docs/q4_poss1.md; paper/main.typ Q4 sec |
 | S13 | `E_primary` | 14,113 | results/main_shadow_summary.json |
 | S13 | `O_primary` | 14,280 | results/main_shadow_summary.json |
 | S13, S15 | `R_primary` | 1.012 | results/main_shadow_summary.json |
@@ -116,3 +119,17 @@ header) by editing `values.json` only.
 | S16 | `line_rule_null` | about 1,420 | results/candidates/train_chance.csv |
 | S16 | `line_sunlit_km` | 60,000 to 70,000 | docs/q3_lines.md |
 | S16 | `n_unexpl_dfs` | 10,170 | results/candidates/q3_ranking.csv (row count) |
+| S17 | `eye_sharp` | 177 of 200 | results/visual_check/classes.csv |
+| S17 | `eye_sharp_ast` | 3 of 100 | results/visual_check/classes.csv |
+| S17 | `fp_hot` | 2.5 times | results/focal_plane.json channels_20_23 |
+| S17 | `fp_hot_ast` | 1.05 times | results/focal_plane.json channels_20_23 |
+| S17 | `fp_noisy_R` | 0.81 | results/focal_plane_split.csv |
+| S17 | `fp_quiet_R` | 0.63 | results/focal_plane_split.csv |
+| S17 | `sharp_R` | 1.09 | results/shape_main_shadow.csv |
+| S17 | `sharp_tun` | 1.03 | results/shape_tuning_confirm.csv |
+| S17 | `starlike_R5` | 0.85 | results/shape_main_followup.csv |
+| S17 | `starlike_R50` | 0.75 | results/shape_main_followup.csv |
+| S17 | `starlike_ast` | 95% | results/shape_main.json asteroid_pass_heldout |
+| S17 | `starlike_share` | 34% | results/shape_main.json starlike_all 0.335 |
+| S17 | `starlike_tun5` | 0.77 | results/shape_tuning_confirm.csv |
+| S17 | `starlike_tun50` | 0.71 | results/shape_tuning_confirm.csv |

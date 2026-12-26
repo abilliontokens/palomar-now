@@ -12,7 +12,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 for name in ("fig_cutflow", "fig_geometry", "fig_detection", "fig_satmatch", "fig_poss1",
-             "fig_placebo", "fig_controls", "fig_glintrate", "fig_skymap"):
+             "fig_placebo", "fig_controls", "fig_glintrate", "fig_skymap", "fig_focalplane"):
     subprocess.run([sys.executable, str(here / f"{name}.py")], check=True, cwd=here)
 for name, *extra in (("fig_cutflow", "--out", "cutflow_main"), ("fig_placebo",), ("fig_controls",)):
     subprocess.run([sys.executable, str(here / f"{name}.py"), "--tag", "main_shadow", *extra], check=True, cwd=here)

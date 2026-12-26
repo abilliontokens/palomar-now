@@ -40,8 +40,8 @@ def s11_controls(fig, ph):
 
 def s12_poss1(fig, ph):
     ax = full_ax(fig)
-    title(ax, "POSS-I measured: no deficit within-plate")
-    subtitle(ax, "Plate-by-plate expectation removes the weighting artefact")
+    title(ax, "POSS-I plates: too few to settle it")
+    subtitle(ax, "Observed against three ways to build the expected count")
     # O vs E bars under expectations
     bars = [
         ("within-plate", V("poss1_E_primary"), num("poss1_E_primary"), GREEN),
@@ -66,11 +66,14 @@ def s12_poss1(fig, ph):
         x += 3.5
     # R panel
     card(ax, 11.3, 2.2, 4.1, 4.1)
-    ax.text(11.6, 5.95, "Within-plate R", color=GREEN, fontsize=22, fontweight="bold", va="top")
-    ax.text(11.6, 5.3, f"{V('poss1_R_primary')}  [{V('poss1_R_primary_lo')}, {V('poss1_R_primary_hi')}]", color=FG, fontsize=26, va="top")
-    ax.text(11.6, 4.55, f"DFS R = {V('poss1_R_dfs')}\nEqual-plate R = {V('poss1_R_equal')}\nHemispheric R = {V('poss1_R_hemi')}", color=FG, fontsize=18, va="top", linespacing=1.5)
-    ax.text(0.6, 1.15, f"Plates cover the shadow unequally: average {V('poss1_mean_per_plate')} per plate, shadow-weighted {V('poss1_shadow_mean_per_plate')}.", color=FG, fontsize=19)
-    ax.text(0.6, 0.7, f"Only {V('poss1_plates_touching')} touch the umbra; XE422 holds {V('poss1_xe422_share')}. Ratio at the {V('poss1_shuffled_pctile')} of the shuffled null.", color=DIM, fontsize=17)
+    ax.text(11.6, 6.05, "Within-plate R", color=GREEN, fontsize=20, fontweight="bold", va="top")
+    ax.text(11.6, 5.55, f"{V('poss1_R_primary')}  [{V('poss1_R_primary_lo')}, {V('poss1_R_primary_hi')}]", color=FG, fontsize=22, va="top")
+    if ph > 0.3:
+        ax.text(11.6, 4.8, "Corrected ratio", color=ORANGE, fontsize=20, fontweight="bold", va="top")
+        ax.text(11.6, 4.3, f"shadow: {V('poss1_q')}  [{V('poss1_q_lo')}, {V('poss1_q_hi')}]\ndarkest part: {V('poss1_q_dfs')}  [{V('poss1_q_dfs_lo')}, {V('poss1_q_dfs_hi')}]", color=FG, fontsize=16, va="top", linespacing=1.6)
+        ax.text(11.6, 3.15, "Claimed deficit of 30%: 0.70\n1 means no shadow effect", color=DIM, fontsize=15, va="top", linespacing=1.5)
+    ax.text(0.6, 1.15, f"Average {V('poss1_mean_per_plate')} flashes per plate, {V('poss1_shadow_mean_per_plate')} on those in the shadow: chance, or the shadow itself.", color=FG, fontsize=19)
+    ax.text(0.6, 0.7, f"Only {V('poss1_plates_touching')} plates touch the shadow. A true deficit of 30% would still give a within-plate R of about {V('poss1_R_if_30')}.", color=DIM, fontsize=17)
 
 
 def s13_main(fig, ph):
@@ -94,12 +97,12 @@ def s13_main(fig, ph):
 
 def s17_starlike(fig, ph):
     ax = full_ax(fig)
-    title(ax, "Most of these flashes are not light")
+    title(ax, "Many of these flashes are not light")
     subtitle(ax, "Exploratory: found after the main result")
     card(ax, 0.6, 1.9, 6.0, 4.6)
     ax.text(0.95, 6.15, "Sharper than a star image", color=ORANGE, fontsize=22, fontweight="bold", va="top")
     ax.text(0.95, 5.45, f"unexplained flashes: {V('eye_sharp')}\nknown asteroids: {V('eye_sharp_ast')}", color=FG, fontsize=21, va="top", linespacing=1.6)
-    ax.text(0.95, 4.0, "Probably cosmic rays hitting the detector.", color=DIM, fontsize=17, va="top")
+    ax.text(0.95, 4.2, f"False signals from the camera, cause unknown. In four\nchannels {V('fp_hot')} the average (asteroids {V('fp_hot_ast')})", color=DIM, fontsize=15, va="top", linespacing=1.4)
     if ph > 0.35:
         ax.text(0.95, 3.3, f"As wide as a star image: {V('starlike_share')}\n({V('starlike_ast')} of known asteroids pass)", color=GREEN, fontsize=19, va="top", linespacing=1.5)
     X = _forest_ax(ax, 9.6, 1.9, 5.8, 4.4)
@@ -115,8 +118,10 @@ def s17_starlike(fig, ph):
             ax.scatter([X(num(tun))], [y - 0.38], s=130, facecolors="none", edgecolors=colour, linewidths=2.5, zorder=4)
             ax.text(X(num(tun)) - 0.25, y - 0.38, V(tun), color=DIM, fontsize=15, ha="right", va="center")
     ax.text(9.6, 1.5, "filled: main nights     open: tuning nights     R = observed / expected", color=DIM, fontsize=15)
-    if ph > 0.85:
-        ax.text(0.6, 0.85, "A lead, not a proof. Likely cause: glints from satellites outside our catalogues.", color=FG, fontsize=20)
+    if ph > 0.78:
+        ax.text(0.6, 1.25, f"Star-like, strict: {V('fp_quiet_R')} in the quiet half of the camera, {V('fp_noisy_R')} in the noisy half", color=GREEN, fontsize=17, va="center")
+    if ph > 0.88:
+        ax.text(0.6, 0.6, "A lead, not a proof. Likely cause: glints from satellites outside our catalogues.", color=FG, fontsize=20)
 
 
 def s16_lines(fig, ph):

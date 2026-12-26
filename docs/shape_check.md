@@ -140,3 +140,23 @@ percentages above are `1 - R` and understate the deficit. `results/attenuation.c
 The intervals above are the night bootstrap alone. With the placebo scatter included
 (`src/attenuation_total.py`, columns `q_tot_lo` and `q_tot_hi`) they are [0.61, 0.99] and [0.50, 0.84] on the
 main nights, [0.52, 0.94] and [0.37, 0.98] on the tuning nights, where the placebos add no scatter. The paper quotes these total intervals.
+
+## Where on the camera (2026-12-26)
+
+Added after version 2 of the paper, after an outside comment that single-frame ZTF events pile up in certain readout channels. `src/focal_plane.py`
+ranks the 64 channels by unexplained g and r flashes per image area. Channels 20 to 23 have 2.5 times the camera
+mean (known asteroids 1.05, glint trains 0.96), and the order of the channels repeats on the tuning nights (rank correlation 0.96).
+Star-like flashes show the same pile-up (2.3 times at the 5th percentile, 1.5 at the 50th, where channels 35 and 43 reach five times), so the width rule does not remove it, and "detector hit"
+above should be read as "event made in the camera, cause unknown". Cosmic rays should reach all channels alike.
+
+Prediction, stated before the run but not committed: a deficit of real light is deeper in the 32 quiet channels.
+
+| nights | half | R, 5th percentile | R, 50th percentile | z, 50th |
+|---|---|---|---|---|
+| main | quiet | 0.789 [0.689, 0.889] | 0.629 [0.526, 0.731] | -5.5 |
+| main | noisy | 0.883 [0.797, 0.963] | 0.810 [0.687, 0.925] | -2.5 |
+| tuning | quiet | 0.766 [0.518, 1.048] | 0.715 [0.378, 1.143] | -1.3 |
+| tuning | noisy | 0.752 [0.551, 0.967] | 0.693 [0.364, 1.052] | -1.7 |
+
+Main nights: as predicted, but the halves differ by only 1.8 sigma. Tuning nights: no difference, and too few flashes to
+decide (46 and 107 in the shadow). Post hoc, so not a detection.

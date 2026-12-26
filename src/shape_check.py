@@ -252,8 +252,8 @@ def season(n_boot):
     pd.DataFrame(rows).to_csv(OUT / "shape_main_season.csv", index=False)
 
 
-def confirm(n_boot):
-    """Prediction A of docs/shape_check.md: the tuning nights."""
+def tuning_sample():
+    """Unexplained flashes of the tuning nights with widths, readout channel and star-like flags; nights; coverage."""
     import run_robustness as rr
     import run_shadow_test as rst
     nights = rst.select_primary_nights(ROOT, None, False)[0]
@@ -266,7 +266,7 @@ def confirm(n_boot):
         x, _, _ = rr.process_night(ROOT, n, [rr.SPEC["base"]], {1.5: c2}, OUT / "satlabels", OUT / "astlabels", False)
         if x is None:
             continue
-        w = pq.ParquetFile(ROOT / "data/alerts" / n / "oneoff.parquet").read(["candid", "magpsf", "bimage"]).to_pandas()
+        w = pq.ParquetFile(ROOT / "data/alerts" / n / "oneoff.parquet").read(["candid", "magpsf", "bimage", "rcid"]).to_pandas()
         s = cuts._irsa_for_night(ROOT, n).drop_duplicates("pid").set_index("pid")["seeing"]
         x = x.merge(w.drop_duplicates("candid"), on="candid")
         x["seeing_px"] = pd.to_numeric(x["pid"].map(s), errors="coerce") / cuts.PIXEL_SCALE_ARCSEC
@@ -278,6 +278,14 @@ def confirm(n_boot):
     r = pd.read_parquet(OUT / "shape_main_reference.parquet")
     ast = r[(r["kind"] == "asteroid") & r["seeing_px"].notna() & r["bimage"].notna()]
     U["p05"], U["p50"] = (U["bimage"] >= threshold(ast, U, p) for p in (0.05, 0.50))
+    return U, nights, cache
+
+
+def confirm(n_boot):
+    """Prediction A of docs/shape_check.md: the tuning nights."""
+    import run_robustness as rr
+    import run_shadow_test as rst
+    U, nights, cache = tuning_sample()
     img = rr.Images(cache, nights, ROOT, [], U["pid"].to_numpy(), None)
     F = rst.prepare_flashes(U, img.flash_images)
     est = rr.NightEstimator(img.table, rst.ECL_STRATA)

@@ -43,6 +43,14 @@ star = re.findall(r"\[((?:Main|Tuning) nights, [^\]]+|(?:Main|Tuning) nights[^\]
 assert len(star) == 9, len(star)
 for i, (lab, o, e, r) in enumerate(star):
     quotient(f"R_starlike_{i}", o, e, r, f"Star-like table, {lab}")
+halves = re.findall(r"\[((?:Quiet|Noisy) half, [^\]]+)\], \[([\d,]+)\], \[([\d,.]+)\], \[([\d.]+)\]", s)
+assert len(halves) == 12, len(halves)
+for i, (lab, o, e, r) in enumerate(halves):
+    quotient(f"R_camera_{i}", o, e, r, f"Camera table, {lab}")
+for k in (1, 2):  # star-like rows, main nights: the two halves add up to the whole sample
+    a, b = halves[k][1], halves[k + 3][1]
+    out.append(f"/-- Camera table, {halves[k][0]}: quiet and noisy half add up. -/\n"
+               f"theorem camera_sum_{k} : ({num(a)} + {num(b)} : ℕ) = {num(star[1 if k == 1 else 5][1])} := by norm_num\n")
 q4 = re.findall(r"\[((?:umbra|DFS) [\d,]+ km)\], \[([\d,]+)\], \[([\d,.]+)\], \[(\*?[\d.]+\*?)\]", s)
 assert len(q4) == 5, len(q4)
 for i, (lab, o, e, r) in enumerate(q4):

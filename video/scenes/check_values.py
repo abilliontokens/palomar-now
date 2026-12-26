@@ -112,6 +112,16 @@ for key, col, fmt in [
 d = [r for r in q4 if r["region"] == "dfs_42164"][0]
 check(V("poss1_R_dfs") == f"{float(d['R_primary']):.2f}", "poss1_R_dfs")
 
+qa = {r["region"]: r for r in csv.DictReader(open(ROOT / "results/q4_poss1_attenuation.csv"))}
+for region, key in (("umbra_42164", "poss1_q"), ("dfs_42164", "poss1_q_dfs")):
+    check([V(key), V(key + "_lo"), V(key + "_hi")] == [f(qa[region][c], 2) for c in ("q", "q_lo", "q_hi")], f"{key} == q4_poss1_attenuation")
+check(V("poss1_R_if_30") == f(qa["umbra_42164"]["R_if_q_0p7"], 2), "poss1_R_if_30 == q4_poss1_attenuation")
+fs = {(r["nights"], r["half"], r["sample"]): r for r in csv.DictReader(open(ROOT / "results/focal_plane_split.csv"))}
+for half in ("quiet", "noisy"):
+    check(V(f"fp_{half}_R") == f(fs[("main", half, "star-like 50th")]["R"], 2), f"fp_{half}_R == focal_plane_split")
+fh = json.load(open(ROOT / "results/focal_plane.json"))["channels_20_23"]
+check(V("fp_hot") == f"{fh['unexplained']:.1f} times" and V("fp_hot_ast") == f"{fh['asteroid']:.2f} times", "fp_hot == focal_plane.json")
+
 summ = json.load(open(ROOT / "results/tuning_final_summary.json"))
 tn = {r["night"] for r in csv.DictReader(open(ROOT / "results/tuning_final_cutflow.csv")) if int(r["night"]) <= 20261025 and r["truncated"] == "False"}
 check(V("n_tuning_nights") == i(len(tn)), "n_tuning_nights == tuning nights with images")

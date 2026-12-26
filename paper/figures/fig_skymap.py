@@ -18,7 +18,7 @@ def xy(ra, dec):
 
 fig, ax = plt.subplots(figsize=(6.6, 3.5), subplot_kw={"projection": "mollweide"})
 hit = d.cosmic_ray_or_artifact == "likely"
-ax.scatter(*xy(d.ra[hit], d.dec[hit]), s=1.0, color=C_GREY, alpha=0.35, lw=0, rasterized=True, label=f"too sharp, probably detector hits ({hit.sum():,})")
+ax.scatter(*xy(d.ra[hit], d.dec[hit]), s=1.0, color=C_GREY, alpha=0.35, lw=0, rasterized=True, label=f"too sharp, probably camera events ({hit.sum():,})")
 ax.scatter(*xy(d.ra[~hit], d.dec[~hit]), s=2.2, color=C_BLUE, alpha=0.6, lw=0, rasterized=True, label=f"star-like ({(~hit).sum():,})")
 for frame, col, lab in (("barycentrictrueecliptic", C_ORANGE, "ecliptic"), ("galactic", "k", "Galactic plane")):
     c = SkyCoord(np.linspace(0, 360, 721), np.zeros(721), unit="deg", frame=frame).icrs

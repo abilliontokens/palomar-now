@@ -68,6 +68,60 @@ theorem R_starlike_7 : |((340 / 443.8 : ℝ)) - 0.766| ≤ 0.0005864 := by
 theorem R_starlike_8 : |((153 / 216.4 : ℝ)) - 0.707| ≤ 0.0006634 := by
   rw [abs_le]; constructor <;> norm_num
 
+/-- Camera table, Quiet half, main: too sharp -/
+theorem R_camera_0 : |((3479 / 3211.0 : ℝ)) - 1.083| ≤ 0.0005169 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, main: star-like, 5th -/
+theorem R_camera_1 : |((1278 / 1619.5 : ℝ)) - 0.789| ≤ 0.0005244 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, main: star-like, 50th -/
+theorem R_camera_2 : |((411 / 653.2 : ℝ)) - 0.629| ≤ 0.0005482 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, main: too sharp -/
+theorem R_camera_3 : |((6889 / 6312.7 : ℝ)) - 1.091| ≤ 0.0005087 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, main: star-like, 5th -/
+theorem R_camera_4 : |((2634 / 2984.1 : ℝ)) - 0.883| ≤ 0.0005148 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, main: star-like, 50th -/
+theorem R_camera_5 : |((1055 / 1301.8 : ℝ)) - 0.810| ≤ 0.0005312 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, tuning: too sharp -/
+theorem R_camera_6 : |((352 / 318.1 : ℝ)) - 1.107| ≤ 0.0006741 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, tuning: star-like, 5th -/
+theorem R_camera_7 : |((108 / 141.0 : ℝ)) - 0.766| ≤ 0.0007717 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, tuning: star-like, 50th -/
+theorem R_camera_8 : |((46 / 64.4 : ℝ)) - 0.715| ≤ 0.0010552 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, tuning: too sharp -/
+theorem R_camera_9 : |((621 / 626.2 : ℝ)) - 0.992| ≤ 0.0005793 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, tuning: star-like, 5th -/
+theorem R_camera_10 : |((232 / 308.7 : ℝ)) - 0.752| ≤ 0.0006219 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Noisy half, tuning: star-like, 50th -/
+theorem R_camera_11 : |((107 / 154.5 : ℝ)) - 0.693| ≤ 0.0007243 := by
+  rw [abs_le]; constructor <;> norm_num
+
+/-- Camera table, Quiet half, main: star-like, 5th: quiet and noisy half add up. -/
+theorem camera_sum_1 : (1278 + 2634 : ℕ) = 3912 := by norm_num
+
+/-- Camera table, Quiet half, main: star-like, 50th: quiet and noisy half add up. -/
+theorem camera_sum_2 : (411 + 1055 : ℕ) = 1466 := by norm_num
+
 /-- POSS-I table, umbra 42,164 km -/
 theorem R_plates_0 : |((498 / 489.3 : ℝ)) - 1.018| ≤ 0.0006041 := by
   rw [abs_le]; constructor <;> norm_num

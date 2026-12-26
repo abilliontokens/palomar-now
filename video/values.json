@@ -1095,6 +1095,83 @@
       "note": "tuning nights, too sharp",
       "status": "measured",
       "kind": "value"
+    },
+    "poss1_q": {
+      "value": "1.05",
+      "source": "results/q4_poss1_attenuation.csv umbra_42164 q",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_q_lo": {
+      "value": "0.75",
+      "source": "results/q4_poss1_attenuation.csv umbra_42164 q_lo",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_q_hi": {
+      "value": "1.86",
+      "source": "results/q4_poss1_attenuation.csv umbra_42164 q_hi",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_q_dfs": {
+      "value": "0.73",
+      "source": "results/q4_poss1_attenuation.csv dfs_42164 q",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_q_dfs_lo": {
+      "value": "0.00",
+      "source": "results/q4_poss1_attenuation.csv dfs_42164 q_lo",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_q_dfs_hi": {
+      "value": "1.06",
+      "source": "results/q4_poss1_attenuation.csv dfs_42164 q_hi",
+      "note": "density ratio with the shrinkage undone",
+      "status": "measured",
+      "kind": "value"
+    },
+    "poss1_R_if_30": {
+      "value": "0.88",
+      "source": "results/q4_poss1_attenuation.csv umbra_42164 R_if_q_0p7",
+      "note": "within-plate R for a true deficit of 30%",
+      "status": "measured",
+      "kind": "value"
+    },
+    "fp_quiet_R": {
+      "value": "0.63",
+      "source": "results/focal_plane_split.csv",
+      "note": "strict star-like, quiet half, main nights",
+      "status": "measured",
+      "kind": "value"
+    },
+    "fp_noisy_R": {
+      "value": "0.81",
+      "source": "results/focal_plane_split.csv",
+      "note": "strict star-like, noisy half, main nights",
+      "status": "measured",
+      "kind": "value"
+    },
+    "fp_hot": {
+      "value": "2.5 times",
+      "source": "results/focal_plane.json channels_20_23",
+      "note": "unexplained flashes per area in channels 20 to 23, camera mean 1",
+      "status": "measured",
+      "kind": "value"
+    },
+    "fp_hot_ast": {
+      "value": "1.05 times",
+      "source": "results/focal_plane.json channels_20_23",
+      "note": "known asteroids, same channels",
+      "status": "measured",
+      "kind": "value"
     }
   }
 }

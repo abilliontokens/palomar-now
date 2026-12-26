@@ -42,10 +42,10 @@ def s02_flashes(fig, ph):
 def s15_close(fig, ph):
     ax = full_ax(fig)
     starfield(ax, 160)
-    title(ax, "The same answer twice")
+    title(ax, "What the two surveys say")
     card(ax, 0.6, 2.2, 7.2, 4.7)
-    ax.text(0.95, 6.4, "POSS-I plates (measured)", color=GREEN, fontsize=25, fontweight="bold", va="top")
-    ax.text(0.95, 5.7, f"Within-plate R = {V('poss1_R_primary')}\ninterval {V('poss1_R_primary_lo')}–{V('poss1_R_primary_hi')}\n\nThe deficit dissolves when each\nplate is expected to contribute\naccording to its own contents.",
+    ax.text(0.95, 6.4, "POSS-I plates", color=ORANGE, fontsize=25, fontweight="bold", va="top")
+    ax.text(0.95, 5.7, f"Corrected ratio {V('poss1_q')}  [{V('poss1_q_lo')}, {V('poss1_q_hi')}]\ndarkest part {V('poss1_q_dfs')}  [{V('poss1_q_dfs_lo')}, {V('poss1_q_dfs_hi')}]\n\nToo few plates in the shadow\nto confirm or exclude\nthe claimed deficit.",
             color=FG, fontsize=22, va="top", linespacing=1.5)
     card(ax, 8.2, 2.2, 7.2, 4.7)
     ax.text(8.55, 6.4, "ZTF (main sample)", color=ORANGE if pending("R_primary") else GREEN,
