@@ -11,8 +11,9 @@ authors:
 license: Apache-2.0
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.25643979
-    description: Data archive on Zenodo
+    value: 10.5281/zenodo.25643978
+    description: Data archive on Zenodo, all versions
+version: "2"
 repository-code: "https://github.com/abilliontokens/palomar-now"
-date-released: "2026-12-25"
+date-released: "2026-12-26"
 keywords: [ZTF, POSS-I, satellite glints, Earth shadow, transients, technosignatures]

@@ -190,7 +190,7 @@ stays between 0.89 and 1.07 in every variant.
 
 ## Plain statement
 
-**No deficit is seen under the preregistered primary (within-plate)
+**(Too strong; see the correction at the end.) No deficit is seen under the preregistered primary (within-plate)
 expectation.** At the primary region (GEO umbra) R = 1.02 with a 95%
 plate-bootstrap interval [0.91, 1.36] that comfortably contains 1, and the
 observed R sits at the 67th percentile of the shuffled-plate-time null.
@@ -204,3 +204,19 @@ expecting an average count on them manufactures a shortfall. This agrees
 with the seti-tools ledger (plate-weighted O/E 0.96–1.10, measured
 independently). The result does not explain why those plates have fewer
 transients.
+
+## Correction (2026-12-26, after the first release)
+
+The within-plate ratio shrinks a deficit: per plate `R = q / (1 - (1 - q) f)`, with `f` the share of the plate
+inside the region. Weighted by the expected flashes `f` is 0.66 for the umbra and 0.65 for the DFS, and XE422
+(f = 1) gives R = 1 for every q. `src/poss1_attenuation.py` fits one q to all plates (635 plates resampled 10,000 times):
+
+| Region | Plates | O | E | R | q | 95% | R if q = 0.7 | R by chance (shuffled times) |
+|---|---|---|---|---|---|---|---|---|
+| umbra 42,164 km | 10 | 498 | 489.3 | 1.018 | 1.05 | 0.75 to 1.86 | 0.88 | 0.79 to 1.14 |
+| DFS 42,164 km | 5 | 210 | 234.2 | 0.897 | 0.73 | 0.00 to 1.06 | 0.89 | 0.64 to 1.40 |
+
+Leaving out one plate moves q between 0.91 and 1.32 (umbra) and between 0.69 and 0.90 (DFS). So the
+preregistered R stands, but it had little chance of showing a deficit of 30%, and "no deficit" on the plates was too strong.
+The low counts of the plates that cover the shadow (119 against 169.9) may be chance or may be a shadow effect;
+ten plates cannot tell.

@@ -11,7 +11,7 @@
 | 6 Shadow test | done 2026-12-25 | controls pass, GEO satellites narrowly (0.454 against a limit of 0.5) |
 | 7 Detection rate and power | done (`docs/detection_rate.md`, `docs/power_tests.md`) | smallest detectable change of the ratio about 28%, a true deficit of about 34% |
 | 8 Follow-up | done (`docs/dossier_method.md`, `docs/q3_lines.md`) | 10,170 dossiers; 2,891 are star-like; cutouts not inspected one by one |
-| 9 POSS-I link | done (`docs/q4_poss1.md`, `docs/q4_glint_sim.md`) | same geometry and statistic on both (passed) |
+| 9 POSS-I link | done, corrected in version 2: the plates are too few to settle whether there is a 30% deficit (`docs/q4_poss1.md`, `docs/q4_glint_sim.md`) | same geometry and statistic on both (passed) |
 | 10 Robustness | done (`results/robustness_main.csv`, `docs/independent_check.md`) | result survives; six variants not run |
 | 11 Paper | draft complete (`paper/main.pdf`) | numbers checked by a second AI agent; formulas and table arithmetic proved in Lean (`lean/`) |
 | 12 Video | done, 10 minutes (`video/`) | numbers checked by `video/scenes/check_values.py` |

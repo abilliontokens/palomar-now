@@ -79,6 +79,36 @@ theorem blind_if_covered (hq : q ≠ 0) : q / (1 - (1 - q) * 1) = 1 := by
   have : 1 - (1 - q) * 1 = q := by ring
   rw [this, div_self hq]
 
+/-- The same for the counts of one stratum among others: wholly inside, observed equals expected. -/
+theorem covered_stratum (i : ι) (hA : A i ≠ 0) (h : a i = A i) : obs q ρ a i = expd q ρ A a i := by
+  unfold obs expd tot
+  rw [h]
+  field_simp
+  ring
+
+/-- The share of a stratum's flashes that lies inside rises strictly with `q`. -/
+theorem inside_strictMono {f q₁ q₂ : ℝ} (hf : 0 < f) (hf1 : f < 1) (h1 : 0 ≤ q₁) (h : q₁ < q₂) :
+    q₁ * f / (1 - f + q₁ * f) < q₂ * f / (1 - f + q₂ * f) := by
+  have d1 : 0 < 1 - f + q₁ * f := by nlinarith [mul_nonneg h1 hf.le]
+  have d2 : 0 < 1 - f + q₂ * f := by nlinarith [mul_pos (lt_of_le_of_lt h1 h) hf]
+  rw [div_lt_div_iff₀ d1 d2]
+  nlinarith [mul_pos (mul_pos (sub_pos.2 h) hf) (sub_pos.2 hf1)]
+
+/-- The equation for `q`, summed over partly covered strata with counts `N`, has at most one solution. -/
+theorem score_unique {N O f : ι → ℝ} {q₁ q₂ : ℝ} (hS : S.Nonempty) (hN : ∀ i ∈ S, 0 < N i)
+    (hf : ∀ i ∈ S, 0 < f i) (hf1 : ∀ i ∈ S, f i < 1) (h1 : 0 ≤ q₁) (h2 : 0 ≤ q₂)
+    (e1 : ∑ i ∈ S, (O i - N i * (q₁ * f i / (1 - f i + q₁ * f i))) = 0)
+    (e2 : ∑ i ∈ S, (O i - N i * (q₂ * f i / (1 - f i + q₂ * f i))) = 0) : q₁ = q₂ := by
+  have key : ∀ x y : ℝ, 0 ≤ x → x < y →
+      ∑ i ∈ S, (O i - N i * (y * f i / (1 - f i + y * f i))) <
+        ∑ i ∈ S, (O i - N i * (x * f i / (1 - f i + x * f i))) := fun x y hx hxy =>
+    sum_lt_sum_of_nonempty hS fun i hi =>
+      sub_lt_sub_left (mul_lt_mul_of_pos_left (inside_strictMono (hf i hi) (hf1 i hi) hx hxy) (hN i hi)) _
+  rcases lt_trichotomy q₁ q₂ with h | h | h
+  · have := key _ _ h1 h; linarith
+  · exact h
+  · have := key _ _ h2 h; linarith
+
 /-- Undoing the shrinkage. -/
 theorem unshrink {f R : ℝ} (hd : 1 - (1 - q) * f ≠ 0) (hf : f ≠ 1)
     (hR : R = q / (1 - (1 - q) * f)) : q = R * (1 - f) / (1 - R * f) := by

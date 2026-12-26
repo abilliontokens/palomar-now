@@ -12,3 +12,9 @@ open PalomarNow
 #print axioms floor_of_detection
 #print axioms Numbers.shrink_floor
 #print axioms Numbers.z_primary
+#print axioms covered_stratum
+#print axioms score_unique
+#print axioms Numbers.plates_q_umbra
+#print axioms Numbers.plates_q_dfs
+#print axioms Numbers.plates_r_umbra
+#print axioms Numbers.plates_r_dfs
