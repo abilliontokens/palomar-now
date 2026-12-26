@@ -18,6 +18,6 @@ Open points for the owner:
 
 1. Done: author is Jimmy Munson, Independent Researcher.
 2. Done for the code: Apache License 2.0 (`LICENSE`, `NOTICE`). The data archive is under CC BY 4.0.
-3. Zenodo draft 25643979 (doi:10.5281/zenodo.25643979, CC BY 4.0) holds the files of `release/`; it is public once the owner publishes it.
+3. Done: published on Zenodo, https://doi.org/10.5281/zenodo.25643979 (CC BY 4.0). Changed files need a new version there.
 4. Done: AI statement and acknowledgements are in the paper; change them there if you want other wording.
 5. Whether to contact outside experts about the three flash lines before publishing (plan section 7).
