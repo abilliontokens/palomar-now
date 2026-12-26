@@ -352,7 +352,7 @@ Both are required because the placebos average above 1 (1.10 for the primary sam
 
 $ R = q / (1 - (1 - q) f), quad "with" q <= R <= 1 "for" 0 <= q <= 1 "and" 0 <= f < 1. $ <eq:shrink>
 
-Without a shadow effect ($q = 1$) the ratio is still 1, so the test itself is valid, but $1 - R$ understates the deficit. The night strata make $f$ large: it is 0.27 for the primary sample. A true deficit of 30% then gives $R = 0.76$. We found this while checking the mathematics (@sec:lean), after the main run. $R$ stays the preregistered statistic; where the size of a deficit matters we also give $q$. It is estimated as one common factor: of the $N_s$ flashes of a stratum, each lies inside the region with probability $q f_s slash (1 - f_s + q f_s)$, and $q$ is chosen so that the summed prediction equals $O$. The interval is a night bootstrap (`src/attenuation.py`).
+Without a shadow effect ($q = 1$) the ratio is still 1, so the test itself is valid, but $1 - R$ understates the deficit. The night strata make $f$ large: it is 0.27 for the primary sample. A true deficit of 30% then gives $R = 0.76$. We found this while checking the mathematics (@sec:lean), after the main run. $R$ stays the preregistered statistic; where the size of a deficit matters we also give $q$. It is estimated as one common factor: of the $N_s$ flashes of a stratum, each lies inside the region with probability $q f_s slash (1 - f_s + q f_s)$, and $q$ is chosen so that the summed prediction equals $O$. Its total interval takes $R plus.minus 1.96 sqrt(sigma_"boot"^2 + sigma_"sys"^2)$ through the inverse of @eq:shrink (`src/attenuation.py`, `src/attenuation_total.py`).
 
 == Controls and what they showed on the tuning nights <sec:controls>
 
@@ -508,7 +508,7 @@ The controls on the main sample are in @tab:q2ctrl and @fig:controlsmain. Train,
 
 This value has limits. It is a statement about unexplained one-off ZTF flashes above the alert stream's depth (@sec:detection). It cannot detect a shift of $R$ smaller than #main[floor_3sigma], a true deficit of about 34% (@eq:shrink). It does not mean that there is no population of orbiting reflectors, nor that the plate flashes are not real (@sec:limit).
 
-*The result.* The preregistered test finds no shadow deficit among unexplained ZTF flashes. The data agree with no effect. At the 2σ level they do not exclude $R = 0.82$, a true deficit of about 23%. Read against the placebo mean of #main[placebo_mean] instead of 1, the shadow value is 7% low, which is less than one standard deviation. Corrected for the shrinkage of @eq:shrink the density ratio is $q = 1.02$ [0.95, 1.09], from the bootstrap alone.
+*The result.* The preregistered test finds no shadow deficit among unexplained ZTF flashes. The data agree with no effect. At the 2σ level they do not exclude $R = 0.82$, a true deficit of about 23%. Read against the placebo mean of #main[placebo_mean] instead of 1, the shadow value is 7% low, which is less than one standard deviation. Corrected for the shrinkage of @eq:shrink the density ratio is $q = 1.02$, with a 95% interval of [0.95, 1.09] from the bootstrap alone and [0.78, 1.28] with the placebo scatter.
 
 *Two secondary values below 1.* At 8,371 km (2,000 km altitude) $R = $ #main[R_8371] #iv("R_8371_lo", "R_8371_hi") excludes 1 on the bootstrap alone. No placebo set exists at that radius, and a 2.4% shift is far smaller than the 9% placebo scatter at 42,164 km, so we do not read it as a detection. The i band alone gives #main[R_i], in the same direction as on the tuning nights but weaker, with a calibrated $p$ of #main[p_cal_i].
 
@@ -536,24 +536,24 @@ Everything in this section was done after the primary result was known. It is ex
     inset: (x: 3.5pt, y: 3pt),
     align: (left, right, right, right, right, right, right, right, right),
     rule,
-    table.header[*Unexplained, g+r, umbra*][*Sharp by eye*][*$O$*][*$E$*][*$R$*][*95% interval*][*$z$*][*$z_c$*][*$q$*],
+    table.header[*Unexplained, g+r, umbra*][*Sharp by eye*][*$O$*][*$E$*][*$R$*][*95% bootstrap*][*$z$*][*$z_c$*][*$q$, 95% total*],
     thin,
-    [Main nights, too sharp], [], [10,368], [9,493.3], [1.092], [1.037, 1.150], [+0.89], [−0.11], [1.13 [1.05, 1.21]],
-    [Main nights, 5th percentile], [31 of 51], [3,912], [4,619.7], [0.847], [0.768, 0.921], [−2.01], [−2.53], [0.79 [0.70, 0.89]],
-    [Main nights, 10th], [19 of 38], [3,128], [3,788.8], [0.826], [0.742, 0.904], [−2.54], [−3.13], [0.76 [0.67, 0.87]],
-    [Main nights, 20th], [12 of 30], [2,378], [3,013.1], [0.789], [0.700, 0.872], [−3.04], [−3.55], [0.72 [0.62, 0.82]],
-    [Main nights, 30th], [6 of 23], [2,008], [2,587.7], [0.776], [0.683, 0.862], [−2.87], [−3.26], [0.70 [0.60, 0.81]],
-    [Main nights, 50th], [2 of 18], [1,466], [1,967.6], [0.745], [0.649, 0.835], [−3.42], [−3.82], [0.66 [0.56, 0.77]],
+    [Main nights, too sharp], [], [10,368], [9,493.3], [1.092], [1.037, 1.150], [+0.89], [−0.11], [1.13 [0.86, 1.44]],
+    [Main nights, 5th percentile], [31 of 51], [3,912], [4,619.7], [0.847], [0.768, 0.921], [−2.01], [−2.53], [0.79 [0.62, 1.00]],
+    [Main nights, 10th], [19 of 38], [3,128], [3,788.8], [0.826], [0.742, 0.904], [−2.54], [−3.13], [0.76 [0.61, 0.94]],
+    [Main nights, 20th], [12 of 30], [2,378], [3,013.1], [0.789], [0.700, 0.872], [−3.04], [−3.55], [0.72 [0.57, 0.90]],
+    [Main nights, 30th], [6 of 23], [2,008], [2,587.7], [0.776], [0.683, 0.862], [−2.87], [−3.26], [0.70 [0.54, 0.90]],
+    [Main nights, 50th], [2 of 18], [1,466], [1,967.6], [0.745], [0.649, 0.835], [−3.42], [−3.82], [0.66 [0.51, 0.85]],
     thin,
-    [Tuning nights, too sharp], [], [973], [940.5], [1.035], [0.871, 1.209], [+0.29], [−0.29], [1.05 [0.83, 1.33]],
-    [Tuning nights, 5th percentile], [], [340], [443.8], [0.766], [0.594, 0.942], [−2.62], [−3.26], [0.71 [0.52, 0.94]],
+    [Tuning nights, too sharp], [], [973], [940.5], [1.035], [0.871, 1.209], [+0.29], [−0.29], [1.05 [0.74, 1.44]],
+    [Tuning nights, 5th percentile], [], [340], [443.8], [0.766], [0.594, 0.942], [−2.62], [−3.26], [0.71 [0.52, 0.92]],
     [Tuning nights, 50th], [], [153], [216.4], [0.707], [0.443, 0.993], [−2.09], [−2.58], [0.65 [0.37, 0.98]],
     rule,
   ),
-  caption: [The shadow ratio after the width rule, for thresholds at rising percentiles of the asteroid widths. "Sharp by eye" counts the blind cutouts that pass the threshold and were called sharper than a star. $z$ and $z_c$ are the two tests of @eq:z, with twelve placebo regions computed for each row. $q$ is the density ratio with the shrinkage of @eq:shrink undone and its 95% bootstrap interval (`results/attenuation.csv`; `results/shape_main_followup.csv`, `results/shape_tuning_confirm.csv`).],
+  caption: [The shadow ratio after the width rule, for thresholds at rising percentiles of the asteroid widths. "Sharp by eye" counts the blind cutouts that pass the threshold and were called sharper than a star. $z$ and $z_c$ are the two tests of @eq:z, with twelve placebo regions computed for each row. $q$ is the density ratio with the shrinkage of @eq:shrink undone. The interval of $R$ is the night bootstrap alone; that of $q$ also includes the placebo scatter (`results/attenuation.csv`; `results/shape_main_followup.csv`, `results/shape_tuning_confirm.csv`).],
 ) <tab:starlike>
 
-*Star-like flashes avoid the shadow.* @tab:starlike gives the ratios. The flashes that are too sharp show no deficit, as expected of detector hits. Their ratio of 1.09 is close to the mean of their placebo regions, 1.10. The star-like ones do. $1 - R$ grows from 15% to 25% as the group becomes purer, and with the shrinkage undone the deficit is 21% to 34%. The rule itself does not cause this: on the same nights, asteroids pass it equally often inside and outside the umbra (ratio 1.001 [0.998, 1.004], 129,572 asteroids inside, on the 1,337 nights that have both; these asteroids are part of the sample that set the thresholds). The tuning nights are a separate sample of flashes, although cuts C1 to C7 were chosen on them. The prediction for them, a ratio below 1 and near 0.75 at the 50th percentile, was fixed beforehand and holds.
+*Star-like flashes avoid the shadow.* @tab:starlike gives the ratios. The flashes that are too sharp show no deficit, as expected of detector hits. Their ratio of 1.09 is close to the mean of their placebo regions, 1.10. The star-like ones do. $1 - R$ grows from 15% to 25% as the group becomes purer, and with the shrinkage undone the best estimate of the deficit is 21% to 34%. With the placebo scatter included the 95% intervals are wide: 0 to 38% at the 5th percentile and 15 to 49% at the 50th. The rule itself does not cause this: on the same nights, asteroids pass it equally often inside and outside the umbra (ratio 1.001 [0.998, 1.004], 129,572 asteroids inside, on the 1,337 nights that have both; these asteroids are part of the sample that set the thresholds). The tuning nights are a separate sample of flashes, although cuts C1 to C7 were chosen on them. The prediction for them, a ratio below 1 and near 0.75 at the 50th percentile, was fixed beforehand and holds.
 
 *How strong this is.* The strictest step on the main nights passes both 3σ tests. It was found after the main result, with five thresholds tried on the same flashes, so those values overstate the evidence. The tuning nights are free of that problem and give 2.1σ, from the bootstrap error alone: their placebo regions scatter no more than the bootstrap predicts, so the systematic term is zero. We call this a repeated exploratory deficit, not a detection. A new preregistered test on nights after October 2026 would settle it.
 
@@ -734,7 +734,7 @@ No public claim is made before Tier 3, or before outside experts have looked. Th
 
 *What that sample is made of.* About two thirds of the unexplained flashes are narrower than nearly all known asteroids and are probably cosmic-ray hits. The null result is therefore mostly a statement about the detector.
 
-*Star-like flashes.* The rest are less frequent inside the shadow, with $R$ between 0.85 and 0.75 on the main nights and 0.77 and 0.71 on the tuning nights. With the shrinkage of the estimator undone that is 21% to 34% and 29% to 35% fewer flashes. We found this after the main result, so it needs a new preregistered test. Unlisted satellites are the likely cause, and the result says nothing about the years before 1957.
+*Star-like flashes.* The rest are less frequent inside the shadow, with $R$ between 0.85 and 0.75 on the main nights and 0.77 and 0.71 on the tuning nights. With the shrinkage of the estimator undone the best estimates are 21% to 34% and 29% to 35% fewer flashes, with total 95% intervals as wide as 0 to 38% for the weakest width limit on the main nights and 2 to 63% for the strictest on the tuning nights. We found this after the main result, so it needs a new preregistered test. Unlisted satellites are the likely cause, and the result says nothing about the years before 1957.
 
 *The darkest part of the shadow.* Among #main[n_unexpl_dfs] flashes, three evenly spaced lines are most likely untracked objects in high orbits. 2,810 star-like flashes remain unidentified. None needs a light source of its own.
 

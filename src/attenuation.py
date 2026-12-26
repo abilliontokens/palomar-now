@@ -6,7 +6,7 @@ E = N f with N already lowered, so R = q / (1 - (1 - q) f), which is closer to 1
 (proved in lean/PalomarNow/Estimator.lean). Here q is estimated directly: given the N flashes of a
 stratum, the number inside is binomial with probability q f / (1 - f + q f); q solves the summed
 score equation. Interval: night bootstrap, 10,000 resamples.
-Output: results/attenuation.csv. The preregistered statistic R is not changed by this.
+Output: results/attenuation.csv; then run src/attenuation_total.py for the total intervals. The preregistered statistic R is not changed by this.
 """
 import sys
 from pathlib import Path
