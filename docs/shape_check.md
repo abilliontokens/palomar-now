@@ -113,8 +113,8 @@ same deficit in both.
 | equinox (708 nights) | 0.715 [0.639, 0.795] | 0.667 [0.572, 0.762] | 1.180 [1.068, 1.297] |
 | solstice (1,303 nights) | 0.906 [0.803, 1.000] | 0.785 [0.649, 0.907] | 1.040 [0.987, 1.099] |
 
-The deficit is deeper at the equinoxes, but at the 50th percentile the seasons differ by only 1.4 bootstrap
-sigma and the solstice value stays below 1. Geosynchronous satellites are a likely part of the cause, not
+The deficit is deeper at the equinoxes, but the seasons differ by only 1.3 sigma (5th percentile) and 0.6 sigma
+(50th) once the placebo scatter is included (3.0 and 1.4 from the bootstrap alone), and the solstice value stays below 1. Geosynchronous satellites are a likely part of the cause, not
 shown to be all of it.
 
 ## What can be said

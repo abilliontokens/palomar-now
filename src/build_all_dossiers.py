@@ -48,11 +48,14 @@ def build_night(job):
     nb15 = nb5[nb5["sep_arcsec"] <= D.NEIGHBOUR_RADIUS_MIN_AS]
     errors = []
     width = pd.read_parquet(root / "results/shape_main_flags.parquet", filters=[("candid", "in", candids)]).set_index("candid")
+    moon = pd.read_csv(root / "results/candidates/neptune_moons.csv").query("sep_arcsec < 10").set_index("candid")
     notes = json.loads(NOTES.read_text()) if NOTES.exists() else {}
     for cand in cands:
         c, t0 = int(cand["candid"]), time.time()
         try:
             cand["flash"].update(b_min=float(width.at[c, "b_min"]), starlike=bool(width.at[c, "starlike"]))
+            if c in moon.index:
+                cand["flash"].update(horizons_moon=moon.at[c, "moon"], horizons_moon_sep_arcsec=float(moon.at[c, "sep_arcsec"]))
             if c in labels:
                 cand["flash"].update({k: v for k, v in labels[c].items() if k.startswith("mover_")})
             out = out_root / str(c)

@@ -1586,7 +1586,11 @@ def build_checklist(ev: dict) -> list[dict]:
         return f"{name}: " + ("no object returned" if near is None else f"nearest {near:.1f} arcsec")
 
     note = f"{_solar_note('SkyBoT', skybot)}; {_solar_note('MPChecker', mp)}."
-    if sb or mp10:
+    if flash.get("horizons_moon"):  # Neptune satellites on dates SkyBoT does not cover (src/neptune_moons.py)
+        items.append(_item("solar_system_catalogue", "Solar-system object (SkyBoT, MPChecker)", "explains",
+                           f"Within 10 arcsec: {flash['horizons_moon']}. JPL Horizons: "
+                           f"{flash['horizons_moon_sep_arcsec']} arcsec; SkyBoT has no ephemeris for this date."))
+    elif sb or mp10:
         names = [str(o.get("Name", "?")) for o in (sb or [])] + [str(o.get("designation", "?")) for o in (mp10 or [])]
         items.append(_item("solar_system_catalogue", "Known Solar System object (SkyBoT/MPChecker)",
                            "explains", f"Within 10 arcsec: {', '.join(names)}. {note}"))
